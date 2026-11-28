@@ -130,6 +130,7 @@ harbinger/
 ├── main.go                 # 진입점 — 설정 로드 → Setup 모드 또는 정상 모드(DI · 라우트 · cron · 종료)
 ├── migrations/             # 0001_init.sql (바이너리 내장, Setup 이 빈 DB 에 실행) + embed.go
 ├── dev/                    # 로컬 개발용 SQL (meta-grants.sql · sample-data.sql)
+├── docs/                   # slack-app-manifest.yaml (Slack App 생성용 매니페스트)
 ├── internal/
 │   ├── setup/              # Setup 위저드 API (토큰 · DB 상태 분류 · 스키마 · 서비스 계정 · 초기 관리자)
 │   ├── config/             # 암호화 설정 파일(config.enc.json) 읽기 · 쓰기
@@ -266,6 +267,9 @@ Setup 이 끝나면 컨테이너가 종료되고 restart 정책으로 정상 모
 AWS IAM 권한은 필요 없습니다.
 
 ### 6.4 Slack App
+
+[`docs/slack-app-manifest.yaml`](docs/slack-app-manifest.yaml) 로 앱을 만들면 아래 scope 가 미리 들어갑니다.
+api.slack.com/apps → Create New App → **From an app manifest** → 파일 내용 붙여넣기 → Install to Workspace → Bot User OAuth Token(`xoxb-`)을 [봇 관리]에 등록.
 
 봇 토큰(`xoxb-`)에 필요한 Bot Token Scopes:
 

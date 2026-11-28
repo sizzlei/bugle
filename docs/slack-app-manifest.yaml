@@ -1,0 +1,40 @@
+# Harbinger Slack App 매니페스트
+#
+# 사용법: https://api.slack.com/apps → Create New App → From an app manifest
+#         → 워크스페이스 선택 → 이 파일 내용을 YAML 탭에 붙여넣기 → Create
+#         → Install to Workspace → OAuth & Permissions 의 Bot User OAuth Token(xoxb-…) 복사
+#         → Harbinger [봇 관리]에 등록 (처음 등록한 봇 id=1 이 가입 이메일 확인용 시스템 봇)
+#
+# 이름 · 설명 · 색상은 조직에 맞게 바꿔도 됩니다. scopes 는 줄이면 기능이 멈춥니다.
+#   chat:write        채널 발송 · 테스트 발송 DM
+#   channels:join     봇이 없는 공개 채널에 자동 입장(not_in_channel 재시도)
+#   im:write          테스트 발송용 DM 열기
+#   users:read        이메일로 찾은 사용자 정보 조회
+#   users:read.email  가입 시 Slack 이메일 확인 · 테스트 발송 대상 조회
+#
+# token_rotation_enabled 는 false 로 둡니다. Harbinger 는 고정 봇 토큰(xoxb)을 저장해 쓰며
+# 토큰 갱신(refresh)을 하지 않습니다.
+# 비공개 채널은 설치 후 채널에서 /invite @Harbinger 로 봇을 초대해야 합니다.
+_metadata:
+  major_version: 1
+  minor_version: 1
+display_information:
+  name: Harbinger
+  description: 채널 그룹 · 템플릿으로 정해진 시각에 공지를 자동 발송합니다.
+  background_color: "#672091"
+features:
+  bot_user:
+    display_name: Harbinger
+    always_online: false
+oauth_config:
+  scopes:
+    bot:
+      - chat:write
+      - channels:join
+      - im:write
+      - users:read
+      - users:read.email
+settings:
+  org_deploy_enabled: false
+  socket_mode_enabled: false
+  token_rotation_enabled: false
