@@ -1,0 +1,45 @@
+# (선택) Docker 개발 스택 — 로컬 개발 기준은 소스 직접 실행입니다(README 「로컬 개발」).
+# 로컬 MySQL 이 없거나 이미지 동작을 확인할 때 씁니다. AWS · Slack 없이 Setup → 로그인 → 공지 등록까지 확인합니다.
+#
+#   HARBINGER_CONFIG_PASSPHRASE=dev-passphrase docker compose -f docker-compose.dev.yml up -d --build
+#   docker compose -f docker-compose.dev.yml logs harbinger      # Setup 1회용 토큰 확인
+#   http://localhost:4000/setup?setup_token=<토큰>
+#
+# Setup 입력값: host=meta-db port=3306 db=harbinger
+#   서비스 계정 user=harbinger pw=harbinger · 설치 계정 user=root pw=root · [서비스 계정 생성] 체크
+#   → DB · 스키마 · 서비스 계정(DML 전용)을 Setup 이 만듭니다.
+# Setup 이 끝나면 프로세스가 종료되고 restart 정책으로 정상 모드로 다시 뜹니다.
+# 샘플 데이터: docker compose -f docker-compose.dev.yml exec -T meta-db mysql -uroot -proot harbinger < dev/sample-data.sql
+# 초기화(설정·DB 모두 삭제): docker compose -f docker-compose.dev.yml down -v
+
+services:
+  meta-db:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      TZ: "${HARBINGER_TIMEZONE:-Asia/Seoul}"
+    ports:
+      - "13306:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-proot"]
+      interval: 5s
+      retries: 20
+
+  harbinger:
+    build: .
+    restart: unless-stopped   # Setup 완료 후 종료되면 자동으로 정상 모드로 다시 뜹니다
+    depends_on:
+      meta-db:
+        condition: service_healthy
+    ports:
+      - "4000:4000"
+    environment:
+      HARBINGER_CONFIG_PASSPHRASE: "${HARBINGER_CONFIG_PASSPHRASE:?set HARBINGER_CONFIG_PASSPHRASE}"
+      HARBINGER_TIMEZONE: "${HARBINGER_TIMEZONE:-Asia/Seoul}"
+      HARBINGER_SIGNUP_SLACK_VERIFY: "false"
+      TZ: "${HARBINGER_TIMEZONE:-Asia/Seoul}"
+    volumes:
+      - harbinger-data:/app/data
+
+volumes:
+  harbinger-data:

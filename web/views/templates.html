@@ -1,0 +1,148 @@
+<div class="page-header">
+    <div>
+        <h1 class="page-header-title">템플릿 관리</h1>
+        <p class="page-header-subtitle">Slack 공지에 사용될 Block Kit 템플릿을 관리합니다 (Attachment 모드 전용).</p>
+    </div>
+    <div class="page-header-actions">
+        <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createTemplateModal">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            새 템플릿
+        </button>
+    </div>
+</div>
+
+<div class="kpi-strip">
+    <div class="kpi">
+        <div class="kpi-label">등록된 템플릿</div>
+        <div class="kpi-value">{{len .Templates}}</div>
+        <div class="kpi-foot text-muted">재사용 가능한 Block Kit</div>
+    </div>
+</div>
+
+<form method="GET" action="/templates" class="surface-card mb-3">
+    <div class="surface-card-body">
+        <div class="row g-2 align-items-end">
+            <div class="col-md-10">
+                <label for="filter_q" class="form-label" style="font-size: var(--fs-xs);">템플릿 검색</label>
+                <input type="text" id="filter_q" name="q" class="form-control" placeholder="템플릿 명 일부 입력..." value="{{.Query}}">
+            </div>
+            <div class="col-md-2 d-flex gap-1">
+                <button type="submit" class="btn btn-primary flex-grow-1">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    검색
+                </button>
+                {{if .Query}}<a href="/templates" class="btn btn-secondary" title="초기화">×</a>{{end}}
+            </div>
+        </div>
+    </div>
+</form>
+
+<div class="row g-4">
+    <div class="col-lg-12">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-body">
+
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle">
+                        <thead class="table-light">
+                            <tr>
+                                <th scope="col" style="width: 35%;">템플릿 명</th>
+                                <th scope="col">작성자</th> <th scope="col">생성일</th>
+                                <th scope="col" style="width: 20%;">작업</th>
+                            </tr>
+                        </thead>
+                        <tbody id="templateListBody">
+                            {{range .Templates}}
+                                <tr>
+                                    <td><div class="template-name fw-semibold">{{.TemplateName}}</div></td>
+                                    <td>{{.CreatedByName}}</td> 
+                                    <td>{{.CreatedAt.Format "2006-01-02"}}</td>
+                                    
+                                    <td class="text-end">
+                                        <div class="d-flex justify-content-end gap-2">
+                                            <a href="/templates/edit/{{.ID}}" class="btn btn-outline-primary btn-sm">수정</a>
+                                            
+                                            <form action="/templates/delete/{{.ID}}" method="POST" onsubmit="return confirm('정말 이 템플릿(ID: {{.ID}})을 삭제하시겠습니까?');" class="m-0">
+                                                <button type="submit" class="btn btn-outline-danger btn-sm">삭제</button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                </tr>
+                            {{else}}
+                                <tr><td colspan="5" class="text-center text-muted p-4">등록된 템플릿이 없습니다.</td></tr> {{end}}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+<div class="modal fade" id="createTemplateModal" tabindex="-1" aria-labelledby="createTemplateModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h1 class="modal-title fs-5" id="createTemplateModalLabel">새 템플릿 생성</h1>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+          <div class="row g-4">
+              <div class="col-lg-7">
+                  <form id="templateCreateForm" action="/templates" method="POST">
+                      <div class="mb-3">
+                          <label for="template_name_modal" class="form-label">템플릿 명</label>
+                          <input type="text" id="template_name_modal" name="template_name" class="form-control" required>
+                      </div>
+                      <div class="mb-3">
+                          <div class="d-flex justify-content-between align-items-center mb-1">
+                              <label for="template_contents_modal" class="form-label mb-0">템플릿 내용 (Slack Block Kit JSON)</label>
+                              <a href="#" id="formatJsonBtnCreate" class="text-decoration-none" style="font-size: .8125rem;">JSON 포매팅</a>
+                          </div>
+                          <textarea id="template_contents_modal" name="template_contents" class="form-control" rows="18" placeholder='[{"type": "section", "text": {"type": "mrkdwn", "text": "*<title>*\n<content>"}}]' required style="font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, monospace; font-size: .8125rem;"></textarea>
+                          <p class="form-text mt-2">변수: <code>&lt;title&gt;</code>, <code>&lt;content&gt;</code>, <code>&lt;refer&gt;</code></p>
+                      </div>
+                  </form>
+              </div>
+              <div class="col-lg-5">
+                  <div class="sp-preview-wrap" style="position: static; min-height: auto;">
+                      <h6 class="sp-preview-title">
+                          <span class="dot-indicator"></span>
+                          Slack 미리보기
+                      </h6>
+                      <div id="slackPreviewCreate" data-bot-name="Harbinger"></div>
+                  </div>
+              </div>
+          </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">닫기</button>
+        <button type="submit" class="btn btn-primary" form="templateCreateForm">템플릿 생성</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<script src="/public/js/templates.js"></script>
+<script>
+(function () {
+    const ta = document.getElementById('template_contents_modal');
+    const out = document.getElementById('slackPreviewCreate');
+    if (!ta || !out || !window.HarbingerSlackPreview) return;
+
+    let timer = null;
+    function refresh() {
+        out.innerHTML = HarbingerSlackPreview.render(ta.value, {
+            botName: 'Harbinger',
+            mode: 'ATTACHMENT'
+        });
+    }
+    function debounced() { clearTimeout(timer); timer = setTimeout(refresh, 150); }
+    ta.addEventListener('input', debounced);
+
+    // 모달이 열릴 때마다 새로고침
+    const modalEl = document.getElementById('createTemplateModal');
+    if (modalEl) modalEl.addEventListener('shown.bs.modal', refresh);
+})();
+</script>

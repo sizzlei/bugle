@@ -1,0 +1,90 @@
+<div class="page-header">
+    <div>
+        <h1 class="page-header-title">Slack 봇 관리</h1>
+        <p class="page-header-subtitle">공지 발송에 사용할 Slack 봇(토큰)을 관리합니다.</p>
+    </div>
+</div>
+
+<div class="kpi-strip">
+    <div class="kpi">
+        <div class="kpi-label">등록된 봇</div>
+        <div class="kpi-value">{{len .Bots}}</div>
+        <div class="kpi-foot text-muted">발송 가능 봇 수</div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-body">
+                <h3 class="h5 card-title mb-3">등록된 봇 ({{len .Bots}}개)</h3>
+                
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle">
+                        <thead class="table-light">
+                            <tr>
+                                <th scope="col">ID</th>
+                                <th scope="col">봇 이름</th>
+                                <th scope="col">작성자</th>
+                                <th scope="col">생성일</th>
+                                <th scope="col" style="width: 20%;">작업</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {{range .Bots}}
+                                <tr>
+                                    <td>{{.ID}}</td>
+                                    <td>
+                                        <span class="fw-bold">{{if .BotName}}{{.BotName}}{{else}}봇 이름 미정{{end}}</span>
+                                        {{if eq .ID 1}}
+                                            <span class="badge bg-primary bg-opacity-10 text-primary ms-2">기본 봇</span>
+                                        {{end}}
+                                    </td>
+                                    <td>{{.CreatedByName}}</td>
+                                    <td>{{.CreatedAt.Format "2006-01-02"}}</td>
+                                    
+                                    <td class="text-end">
+                                        <div class="d-flex justify-content-end gap-2">
+                                            {{if ne .ID 1}}
+                                                <a href="/bots/edit/{{.ID}}" class="btn btn-outline-primary btn-sm">수정</a>
+                                                
+                                                <form action="/bots/delete/{{.ID}}" method="POST" onsubmit="return confirm('정말 삭제하시겠습니까?');" class="m-0">
+                                                    <button type="submit" class="btn btn-outline-danger btn-sm">삭제</button>
+                                                </form>
+                                            {{else}}
+                                                <span class="text-muted small">(시스템 봇)</span>
+                                            {{end}}
+                                        </div>
+                                    </td>
+                                </tr>
+                            {{else}}
+                                <tr><td colspan="5" class="text-center text-muted p-4">등록된 봇이 없습니다.</td></tr>
+                            {{end}}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-body">
+                <h3 class="h5 card-title mb-3">새 봇 등록</h3>
+                <form action="/bots" method="POST">
+                    <div class="mb-3">
+                        <label for="bot_name" class="form-label">봇 이름 (식별용):</label>
+                        <input type="text" id="bot_name" name="bot_name" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="bot_token" class="form-label">봇 토큰 (xoxb-):</label>
+                        <input type="text" id="bot_token" name="bot_token" class="form-control" placeholder="xoxb-..." required>
+                    </div>
+                    <div class="d-grid mt-4">
+                        <button type="submit" class="btn btn-primary">봇 등록</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

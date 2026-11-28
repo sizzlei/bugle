@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Harbinger | 초기 설정</title>
+    <link rel="icon" type="image/svg+xml" href="/public/favicon.svg">
+    <link href="/public/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="/public/css/style.css?v=9">
+    <script>
+        (function () {
+            try { if (localStorage.getItem('harbinger-theme') === 'dark') document.documentElement.setAttribute('data-theme', 'dark'); } catch (e) {}
+        })();
+    </script>
+</head>
+<body>
+<div class="auth-shell">
+    <!-- 좌측: 브랜드 패널 -->
+    <div class="auth-brand-panel">
+        <div>
+            <div class="auth-brand-logo">
+                <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5z"/><polyline points="9 12 11 14 15 10"/></svg>
+            </div>
+            <div class="auth-brand-name">
+                <span>Harbinger</span>
+                <span class="auth-brand-version">SETUP</span>
+            </div>
+            <h1 class="auth-brand-headline">초기 설정을<br/>시작합니다.</h1>
+            <p class="auth-brand-sub">메타DB 접속 정보는 패스프레이즈로 암호화한 설정 파일에 저장되고, 완료 후에는 이 화면이 다시 열리지 않습니다.</p>
+        </div>
+        <div style="font-size: .8rem; opacity: .7;">Setup is one-time.</div>
+    </div>
+
+    <!-- 우측: 위저드 -->
+    <div class="auth-form-panel">
+        <div class="auth-form-card auth-form-card--wide">
+            <h2 class="auth-form-title">초기 설정</h2>
+            <p class="auth-form-sub">3단계를 마치면 서버가 종료됩니다. 패스프레이즈를 설정한 채로 다시 실행하면 정상 기동합니다.</p>
+
+            <div class="setup-steps" id="steps">
+                <span data-step="1" class="is-active">1. 메타DB</span>
+                <span data-step="2">2. 관리자 · 보안</span>
+                <span data-step="3">3. 확인</span>
+            </div>
+
+            <!-- Step 1: 메타DB 접속 -->
+            <form id="step1" class="setup-step is-active" novalidate>
+                <div class="row g-2">
+                    <div class="col-8">
+                        <label class="form-label" for="endpoint">Host *</label>
+                        <input id="endpoint" name="endpoint" class="form-control" placeholder="127.0.0.1" required autofocus>
+                    </div>
+                    <div class="col-4">
+                        <label class="form-label" for="port">Port *</label>
+                        <input id="port" name="port" type="number" min="1" max="65535" class="form-control" value="3306" required>
+                    </div>
+                </div>
+                <div class="mt-2">
+                    <label class="form-label" for="database">Database *</label>
+                    <input id="database" name="database" class="form-control" placeholder="harbinger" required>
+                </div>
+
+                <p class="setup-section-title">서비스 계정 · 운영 중 사용 (설정 파일에 암호화 저장)</p>
+                <div class="row g-2">
+                    <div class="col-6">
+                        <label class="form-label" for="user">User *</label>
+                        <input id="user" name="user" class="form-control" placeholder="harbinger" required autocomplete="off">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label" for="password">Password *</label>
+                        <input id="password" name="password" type="password" class="form-control" required autocomplete="new-password">
+                    </div>
+                </div>
+                <div class="form-text">필요 권한: 메타DB 에 SELECT · INSERT · UPDATE · DELETE (DDL 불필요)</div>
+
+                <p class="setup-section-title">설치 계정 · 설치에만 사용 (저장 안 함)</p>
+                <div class="row g-2">
+                    <div class="col-6">
+                        <label class="form-label" for="install_user">User</label>
+                        <input id="install_user" name="install_user" class="form-control" placeholder="root" autocomplete="off">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label" for="install_password">Password</label>
+                        <input id="install_password" name="install_password" type="password" class="form-control" autocomplete="new-password">
+                    </div>
+                </div>
+                <div class="form-text">DB · 스키마가 없으면 이 계정으로 만듭니다(DDL 권한 필요). 스키마와 서비스 계정이 이미 있으면 비워도 됩니다.</div>
+
+                <div class="form-check mt-2">
+                    <input class="form-check-input" type="checkbox" id="create_service_account" name="create_service_account">
+                    <label class="form-check-label" for="create_service_account">서비스 계정이 없으면 설치 계정으로 만들고 DML 권한 부여</label>
+                </div>
+                <div class="mt-2" id="hostField" hidden>
+                    <label class="form-label" for="service_account_host">서비스 계정 접속 호스트</label>
+                    <input id="service_account_host" name="service_account_host" class="form-control" placeholder="%">
+                    <div class="form-text">'user'@'호스트' 의 호스트 부분. 기본 % (모든 호스트)</div>
+                </div>
+
+                <div id="dbState" class="alert mt-3" role="status" hidden></div>
+
+                <button type="submit" class="btn btn-primary btn-lg w-100 mt-3" id="testBtn">연결 테스트 후 다음</button>
+            </form>
+
+            <!-- Step 2: 관리자 · 보안 -->
+            <form id="step2" class="setup-step" novalidate>
+                <p class="setup-section-title mt-0">초기 관리자 (ADMIN)</p>
+                <div>
+                    <label class="form-label" for="bootstrap_admin_email">이메일 *</label>
+                    <input id="bootstrap_admin_email" name="bootstrap_admin_email" type="email" class="form-control" placeholder="admin@example.com" required>
+                    <div class="form-text">이 이메일로 로그인하면 첫 로그인 때 OTP 를 등록합니다. 가입 승인 · 권한 변경은 관리자만 할 수 있습니다.</div>
+                </div>
+                <div class="row g-2 mt-1">
+                    <div class="col-6">
+                        <label class="form-label" for="bootstrap_admin_name">이름</label>
+                        <input id="bootstrap_admin_name" name="bootstrap_admin_name" class="form-control" placeholder="비우면 이메일 앞부분">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label" for="bootstrap_admin_organization">조직</label>
+                        <input id="bootstrap_admin_organization" name="bootstrap_admin_organization" class="form-control" placeholder="선택">
+                    </div>
+                </div>
+
+                <div class="alert alert-warning mt-3" role="note">
+                    <strong>패스프레이즈</strong>는 설정 파일(<code>./data/config.enc.json</code>)과 데이터 암호화 마스터 키(Slack 봇 토큰 · OTP 비밀키 보호)를 함께 보호합니다.
+                    <strong>잃으면 복구할 수 없습니다.</strong> 다음 실행부터 <code>HARBINGER_CONFIG_PASSPHRASE</code> 환경 변수로 넣어야 합니다.
+                </div>
+                <div>
+                    <label class="form-label" for="config_passphrase">패스프레이즈 (환경 변수 미설정 시 필수, 8자 이상)</label>
+                    <input id="config_passphrase" name="config_passphrase" type="password" class="form-control" minlength="8" autocomplete="new-password">
+                </div>
+                <div class="mt-2">
+                    <label class="form-label" for="config_passphrase_confirm">패스프레이즈 확인</label>
+                    <input id="config_passphrase_confirm" type="password" class="form-control" autocomplete="new-password">
+                    <div class="invalid-feedback">두 값이 일치하지 않습니다.</div>
+                </div>
+
+                <div class="d-flex gap-2 mt-3">
+                    <button type="button" class="btn btn-outline-secondary btn-lg" data-goto="1">이전</button>
+                    <button type="submit" class="btn btn-primary btn-lg flex-fill">다음</button>
+                </div>
+            </form>
+
+            <!-- Step 3: 확인 -->
+            <form id="step3" class="setup-step" novalidate>
+                <dl class="setup-summary" id="summary"></dl>
+                <div class="alert alert-warning" role="note">
+                    완료하면 설정 파일이 생성되고 서버가 종료됩니다. 설정 파일에는 서비스 계정만 암호화해 저장하며, 설치 계정은 어디에도 남기지 않습니다.
+                </div>
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-outline-secondary btn-lg" data-goto="2" id="backBtn">이전</button>
+                    <button type="submit" class="btn btn-primary btn-lg flex-fill" id="finalizeBtn">Setup 완료</button>
+                </div>
+            </form>
+
+            <div id="errorBox" class="alert alert-danger mt-3" role="alert" hidden></div>
+            <div id="successBox" class="alert alert-success mt-3" role="status" hidden></div>
+        </div>
+    </div>
+</div>
+<script src="/public/js/setup.js?v=1"></script>
+</body>
+</html>
