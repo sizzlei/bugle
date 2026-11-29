@@ -10,6 +10,7 @@ import (
 	log "github.com/sirupsen/logrus"
 
 	"harbinger/internal/flash"
+	"harbinger/internal/httperror"
 )
 
 // TemplateHandler 는 Slack Block Kit 템플릿 CRUD 라우트를 처리합니다.
@@ -78,7 +79,7 @@ func (h *TemplateHandler) HandleCreateTemplate(c *fiber.Ctx) error {
 
 	if err != nil {
 		log.Errorf("템플릿 생성 실패: %v", err)
-		flash.Error(c, h.store, "템플릿 생성 실패: "+err.Error())
+		flash.Error(c, h.store, "템플릿 생성 실패: "+httperror.SafeMessage(err))
 	} else {
 		flash.Success(c, h.store, "템플릿이 성공적으로 생성되었습니다.")
 	}
@@ -144,7 +145,7 @@ func (h *TemplateHandler) HandleUpdateTemplate(c *fiber.Ctx) error {
 
 	if err != nil {
 		log.Errorf("템플릿 수정 실패: %v", err)
-		flash.Error(c, h.store, "템플릿 수정 실패: "+err.Error())
+		flash.Error(c, h.store, "템플릿 수정 실패: "+httperror.SafeMessage(err))
 	} else {
 		flash.Success(c, h.store, "템플릿(ID: "+strconv.Itoa(id)+")이 성공적으로 수정되었습니다.")
 	}
@@ -168,7 +169,7 @@ func (h *TemplateHandler) HandleDeleteTemplate(c *fiber.Ctx) error {
 
 	if err != nil {
 		log.Errorf("템플릿 삭제 실패: %v", err)
-		flash.Error(c, h.store, "템플릿 삭제 실패: "+err.Error())
+		flash.Error(c, h.store, "템플릿 삭제 실패: "+httperror.SafeMessage(err))
 	} else {
 		flash.Success(c, h.store, "템플릿(ID: "+strconv.Itoa(id)+")이 성공적으로 삭제되었습니다.")
 	}

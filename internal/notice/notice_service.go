@@ -451,7 +451,7 @@ func (s *Service) getAssembledMessage(ns *NoticeSchedule) (string, string, strin
 	// ATTACHMENT (Block Kit) 타입: 템플릿을 읽어 변수 치환 수행
 	tmpl, err := s.templateStore.GetTemplateByID(ns.TemplateID)
 	if err != nil {
-		return "", "", "", fmt.Errorf("템플릿(ID: %d) 조회 실패: %v", ns.TemplateID, err)
+		return "", "", "", fmt.Errorf("템플릿(ID: %d) 조회 실패: %w", ns.TemplateID, err)
 	}
 	finalJsonString := tmpl.TemplateContents
 	for key, value := range contentsMap {

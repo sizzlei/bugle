@@ -9,6 +9,7 @@ import (
 	log "github.com/sirupsen/logrus"                 // (logrus 표준 사용)
 
 	"harbinger/internal/flash"
+	"harbinger/internal/httperror"
 )
 
 // ChannelHandler 는 채널 그룹 / 개별 채널 / 그룹↔채널 매핑 라우트를 처리합니다.
@@ -94,7 +95,7 @@ func (h *ChannelHandler) HandleCreateChannelGroup(c *fiber.Ctx) error {
 
 	if err != nil {
 		log.Errorf("채널 그룹 생성 실패: %v", err)
-		flash.Error(c, h.store, "그룹 생성 실패: "+err.Error())
+		flash.Error(c, h.store, "그룹 생성 실패: "+httperror.SafeMessage(err))
 	} else {
 		flash.Success(c, h.store, "채널 그룹이 성공적으로 생성되었습니다.")
 	}
@@ -121,7 +122,7 @@ func (h *ChannelHandler) HandleCreateChannelDetail(c *fiber.Ctx) error {
 
 	if err != nil {
 		log.Errorf("상세 채널 생성 실패: %v", err)
-		flash.Error(c, h.store, "채널 등록 실패: "+err.Error())
+		flash.Error(c, h.store, "채널 등록 실패: "+httperror.SafeMessage(err))
 	} else {
 		flash.Success(c, h.store, "상세 채널이 성공적으로 등록되었습니다.")
 	}
@@ -147,7 +148,7 @@ func (h *ChannelHandler) HandleUpdateMapping(c *fiber.Ctx) error {
 
 	if err != nil {
 		log.Errorf("채널 매핑 업데이트 실패: %v", err)
-		flash.Error(c, h.store, "매핑 저장 실패: "+err.Error())
+		flash.Error(c, h.store, "매핑 저장 실패: "+httperror.SafeMessage(err))
 	} else {
 		flash.Success(c, h.store, "채널 매핑이 성공적으로 저장되었습니다.")
 	}
@@ -185,7 +186,7 @@ func (h *ChannelHandler) HandleUpdateGroup(c *fiber.Ctx) error {
 
 	if err != nil {
 		log.Errorf("채널 그룹 수정 실패: %v", err)
-		flash.Error(c, h.store, "그룹 수정 실패: "+err.Error())
+		flash.Error(c, h.store, "그룹 수정 실패: "+httperror.SafeMessage(err))
 	} else {
 		flash.Success(c, h.store, "채널 그룹(ID: "+strconv.Itoa(id)+")이 성공적으로 수정되었습니다.")
 	}
@@ -207,7 +208,7 @@ func (h *ChannelHandler) HandleDeleteGroup(c *fiber.Ctx) error {
 	
 	if err != nil {
 		log.Errorf("채널 그룹 삭제 실패: %v", err)
-		flash.Error(c, h.store, "그룹 삭제 실패: "+err.Error())
+		flash.Error(c, h.store, "그룹 삭제 실패: "+httperror.SafeMessage(err))
 	} else {
 		flash.Success(c, h.store, "채널 그룹(ID: "+strconv.Itoa(id)+")이 성공적으로 삭제되었습니다.")
 	}
@@ -240,7 +241,7 @@ func (h *ChannelHandler) HandleUpdateDetail(c *fiber.Ctx) error {
 
 	if err != nil {
 		log.Errorf("상세 채널 수정 실패: %v", err)
-		flash.Error(c, h.store, "상세 채널 수정 실패: "+err.Error())
+		flash.Error(c, h.store, "상세 채널 수정 실패: "+httperror.SafeMessage(err))
 	} else {
 		flash.Success(c, h.store, "상세 채널(ID: "+strconv.Itoa(id)+")이 성공적으로 수정되었습니다.")
 	}
@@ -262,7 +263,7 @@ func (h *ChannelHandler) HandleDeleteDetail(c *fiber.Ctx) error {
 	
 	if err != nil {
 		log.Errorf("상세 채널 삭제 실패: %v", err)
-		flash.Error(c, h.store, "상세 채널 삭제 실패: "+err.Error())
+		flash.Error(c, h.store, "상세 채널 삭제 실패: "+httperror.SafeMessage(err))
 	} else {
 		flash.Success(c, h.store, "상세 채널(ID: "+strconv.Itoa(id)+")이 성공적으로 삭제되었습니다.")
 	}

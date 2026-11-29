@@ -13,6 +13,7 @@ import (
     log "github.com/sirupsen/logrus" // (logrus 표준 사용)
 
     "harbinger/internal/flash"
+    "harbinger/internal/httperror"
 )
 
 // NoticeHandler 는 공지 스케줄 CRUD / 테스트 발송 / 이력 조회 라우트를 처리합니다.
@@ -137,7 +138,7 @@ func (h *NoticeHandler) HandleCreateNotice(c *fiber.Ctx) error {
 
     if err != nil {
         log.Errorf("공지 생성 실패: %v", err)
-        flash.Error(c, h.store, "공지 생성 실패: "+err.Error())
+        flash.Error(c, h.store, "공지 생성 실패: "+httperror.SafeMessage(err))
     } else {
         flash.Success(c, h.store, "공지 스케줄이 성공적으로 등록되었습니다.")
     }
@@ -158,7 +159,7 @@ func (h *NoticeHandler) HandleShowEditNoticePage(c *fiber.Ctx) error {
     userRole := c.Locals("user_role").(string)
     notice, err := h.service.GetNoticeForViewer(uint64(id), userID, userRole)
     if errors.Is(err, ErrNoticeForbidden) {
-        flash.Error(c, h.store, err.Error())
+        flash.Error(c, h.store, httperror.SafeMessage(err))
         return c.Redirect("/notices")
     }
     if err != nil {
@@ -220,7 +221,7 @@ func (h *NoticeHandler) HandleUpdateNotice(c *fiber.Ctx) error {
 
     if err != nil {
         log.Errorf("공지 수정 실패: %v", err)
-        flash.Error(c, h.store, "공지 수정 실패: "+err.Error())
+        flash.Error(c, h.store, "공지 수정 실패: "+httperror.SafeMessage(err))
     } else {
         flash.Success(c, h.store, "공지 스케줄(ID: "+strconv.Itoa(id)+")이 성공적으로 수정되었습니다.")
     }
@@ -244,7 +245,7 @@ func (h *NoticeHandler) HandleDeleteNotice(c *fiber.Ctx) error {
 
     if err != nil {
         log.Errorf("공지 삭제 실패: %v", err)
-        flash.Error(c, h.store, "공지 삭제 실패: "+err.Error())
+        flash.Error(c, h.store, "공지 삭제 실패: "+httperror.SafeMessage(err))
     } else {
         flash.Success(c, h.store, "공지 스케줄(ID: "+strconv.Itoa(id)+")이 성공적으로 삭제되었습니다.")
     }
@@ -271,7 +272,7 @@ func (h *NoticeHandler) HandleTestSendNotice(c *fiber.Ctx) error {
 
     if err != nil {
         log.Errorf("테스트 발송 실패: %v", err)
-        flash.Error(c, h.store, "테스트 발송 실패: "+err.Error())
+        flash.Error(c, h.store, "테스트 발송 실패: "+httperror.SafeMessage(err))
     } else {
         flash.Success(c, h.store, "테스트 발송 성공: "+userEmail+"님에게 DM을 발송했습니다.")
     }
@@ -305,7 +306,7 @@ func (h *NoticeHandler) HandleShowNoticeHistoryPage(c *fiber.Ctx) error {
     userID := c.Locals("user_id").(uint64)
     notice, err := h.service.GetNoticeForViewer(uintID, userID, userRole)
     if errors.Is(err, ErrNoticeForbidden) {
-        flash.Error(c, h.store, err.Error())
+        flash.Error(c, h.store, httperror.SafeMessage(err))
         return c.Redirect("/notices")
     }
     if err != nil {

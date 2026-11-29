@@ -4,7 +4,7 @@
 # 1) 빌드 스테이지 — CGO 미사용 정적 바이너리
 #    베이스 이미지는 ARG 로 교체 가능(사내 미러 레지스트리 사용 시 --build-arg 로 지정).
 # ──────────────────────────────────────────────────────────────
-ARG GO_IMAGE=golang:1.25-alpine
+ARG GO_IMAGE=golang:1.26-alpine
 ARG RUNTIME_IMAGE=alpine:3.22
 FROM ${GO_IMAGE} AS builder
 

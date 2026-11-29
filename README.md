@@ -123,7 +123,7 @@
 
 | 영역 | 사용 |
 |---|---|
-| 언어 | Go 1.25 |
+| 언어 | Go 1.26 |
 | 웹 | [Fiber v2](https://gofiber.io/) · html/template · HTMX |
 | UI | Argus CSS Framework 2.0.4(`web/public/vendor`, violet 테마 · 라이트 기본 · 사이드바 레이아웃) · Phosphor 아이콘 · Manrope / Noto Sans KR / JetBrains Mono — 모두 self-host |
 | DB | MySQL 8.x · [`sqlx`](https://github.com/jmoiron/sqlx) |
@@ -172,7 +172,7 @@ harbinger/
 
 ### 5.1 준비물
 
-- Go 1.25+
+- Go 1.26+
 - MySQL 8.x (로컬 설치, 예: `brew install mysql@8.0`) — root 계정을 Setup 의 설치 계정으로 씁니다
 - (선택) Slack 워크스페이스 + 봇 토큰 — 없어도 화면 · 등록 · 스케줄러 · 실패 이력까지 확인할 수 있습니다
 
@@ -239,7 +239,7 @@ docker compose -f docker-compose.dev.yml logs harbinger   # setup_token 확인
 
 ### 5.4 이미지 · CI
 
-- `Dockerfile` — 멀티 스테이지(공개 `golang:1.25-alpine` → `alpine:3.22`), 비루트 사용자, `tzdata` 포함. 사내 미러는 `--build-arg GO_IMAGE=... RUNTIME_IMAGE=...`
+- `Dockerfile` — 멀티 스테이지(공개 `golang:1.26-alpine` → `alpine:3.22`), 비루트 사용자, `tzdata` 포함. 사내 미러는 `--build-arg GO_IMAGE=... RUNTIME_IMAGE=...`
 - 런타임 이미지에 `web/views` · `web/public` 을 복사합니다(템플릿은 파일에서 읽음). 설정 파일은 `/app/data` 볼륨.
 - `.github/workflows/ci.yml` — PR/푸시마다 `go vet` · `go test` · `govulncheck`(취약점 있으면 실패) · `gosec`(High), main · 태그 푸시 때 GHCR(`ghcr.io/<owner>/harbinger`)에 이미지 푸시
 - `.github/dependabot.yml` — Go 모듈(주간) · GitHub Actions · Docker 베이스 이미지(월간). 올린 뒤 로컬에서 설치 · 로그인 · 공지 발송 확인
@@ -374,7 +374,7 @@ api.slack.com/apps → Create New App → **From an app manifest** → 파일 �
 | 요청 본문 크기 | 조치 | 1 MiB(Setup 64 KiB) |
 | 보안 헤더 | 조치 | CSP(self + 요청별 nonce, 인라인 이벤트 속성 제거, Argus CSS · Phosphor · 폰트 self-host, 외부 CDN 없음) · nosniff · X-Frame-Options DENY · frame-ancestors 'none' · Referrer-Policy same-origin · HTTPS 면 HSTS |
 | 1회성 비밀값 응답 캐시 | 조치 | 정적 자원 외 모든 응답 `Cache-Control: no-store`(설치 QR · 등록 코드 화면 포함) |
-| 오류 응답 내부 정보 | 조치 | 전역 오류 응답을 상태별 일반 문구로, 가입 DB 오류 문구 숨김 |
+| 오류 응답 내부 정보 | 조치 | 전역 오류 응답을 상태별 일반 문구로, 가입 DB 오류 문구 숨김. 공지 · 채널 · 템플릿 · 봇 화면의 실패 안내는 `httperror.SafeMessage` 로 DB · 네트워크 오류를 일반 문구로 바꾸고 상세는 로그에만(관리자 화면은 원문 유지, Harpoon 과 같은 기준) |
 | 비밀값 로그 · 응답 | 양호 | 토큰 · OTP · 패스프레이즈 미기록, 봇 토큰 화면 마스킹 |
 | 설정 파일 0600 · 데이터 디렉터리 0700 | 조치 | 둘 다 기동 시 검사, 넓으면 거부 |
 | 감사 로그 | 조치 | `audit_logs` + [감사 로그] 화면 |
@@ -383,6 +383,8 @@ api.slack.com/apps → Create New App → **From an app manifest** → 파일 �
 | 컨테이너 | 양호 | non-root(uid 10001) · alpine · `.dockerignore` 로 설정 · secrets 제외 |
 | 클라우드 권한 | 해당 없음 | AWS 미사용 |
 | CI 점검 · Dependabot · SECURITY.md | 조치 | govulncheck(실패 조건) · gosec · dependabot.yml · [SECURITY.md](SECURITY.md) |
+| 의존성 취약점 | 조치 | fiber v2.52.16 · fasthttp v1.80.0 · klauspost/compress v1.20.5 · gofiber/utils v1.2.0 · x/crypto v0.59.0(Go 1.26), Dockerfile `golang:1.26-alpine`. Fiber v2 는 deprecated 안내가 나오지만 보안 패치를 따라가며 유지 |
+| 관리자 입력 외부 URL | 해당 없음 | OAuth · Webhook 등 관리자가 넣는 URL 설정이 없음 |
 
 암호화 방식:
 

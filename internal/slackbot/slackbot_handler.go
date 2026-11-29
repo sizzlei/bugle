@@ -10,6 +10,7 @@ import (
 
 	"harbinger/internal/audit"
 	"harbinger/internal/flash"
+	"harbinger/internal/httperror"
 	"harbinger/internal/policy"
 )
 
@@ -90,7 +91,7 @@ func (h *SlackbotHandler) HandleCreateBot(c *fiber.Ctx) error {
 
 	if err != nil {
 		log.Errorf("봇 생성 실패: %v", err)
-		flash.Error(c, h.store, "봇 생성 실패: "+err.Error())
+		flash.Error(c, h.store, "봇 생성 실패: "+httperror.SafeMessage(err))
 	} else {
 		flash.Success(c, h.store, "Slack 봇이 성공적으로 등록되었습니다.")
 		h.log(c, audit.ActionBotCreate, 0, "이름="+form.BotName)
@@ -121,7 +122,7 @@ func (h *SlackbotHandler) HandleShowEditBotPage(c *fiber.Ctx) error {
 
 	// 수정 화면도 수정 권한(작성자 또는 ADMIN)이 있을 때만 보여줍니다 — 저장 API 와 같은 기준.
 	if err := policy.CanModifyResource(c.Locals("user_id").(uint64), c.Locals("user_role").(string), uint64(bot.CreatedID), "봇"); err != nil {
-		flash.Error(c, h.store, err.Error())
+		flash.Error(c, h.store, httperror.SafeMessage(err))
 		return c.Redirect("/bots")
 	}
 
@@ -168,7 +169,7 @@ func (h *SlackbotHandler) HandleUpdateBot(c *fiber.Ctx) error {
 
 	if err != nil {
 		log.Errorf("봇 수정 실패: %v", err)
-		flash.Error(c, h.store, "봇 수정 실패: "+err.Error())
+		flash.Error(c, h.store, "봇 수정 실패: "+httperror.SafeMessage(err))
 	} else {
 		flash.Success(c, h.store, "봇(ID: "+strconv.Itoa(id)+")이 성공적으로 수정되었습니다.")
 		detail := "이름=" + form.BotName
@@ -197,7 +198,7 @@ func (h *SlackbotHandler) HandleDeleteBot(c *fiber.Ctx) error {
 
 	if err != nil {
 		log.Errorf("봇 삭제 실패: %v", err)
-		flash.Error(c, h.store, "봇 삭제 실패: "+err.Error())
+		flash.Error(c, h.store, "봇 삭제 실패: "+httperror.SafeMessage(err))
 	} else {
 		flash.Success(c, h.store, "봇(ID: "+strconv.Itoa(id)+")이 성공적으로 삭제되었습니다.")
 		h.log(c, audit.ActionBotDelete, uint64(id), "")
