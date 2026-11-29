@@ -1,46 +1,58 @@
-<div class="auth-shell">
-    <div class="auth-brand-panel">
+{{/* 인증 화면 — .ag-auth.ag-auth--landing (violet 그라데이션 브랜드 패널, argus.auth-landing.min.css) */}}
+<div class="ag-auth ag-auth--landing">
+    <aside class="ag-auth__brand">
         <div>
-            <div class="auth-brand-logo">
-                <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" fill="currentColor" viewBox="0 0 16 16">
-                    <path d="m6.08.234.179.727a7.3 7.3 0 0 0-2.01.832l-.383-.643A7.9 7.9 0 0 1 6.079.234zm3.84 0L9.742.96a7.3 7.3 0 0 1 2.01.832l.388-.643A8 8 0 0 0 9.92.234m-8.77 3.63a8 8 0 0 0-.916 2.215l.727.18a7.3 7.3 0 0 1 .832-2.01l-.643-.386zM.75 8a7 7 0 0 1 .081-1.086L.091 6.8a8 8 0 0 0 0 2.398l.74-.112A7 7 0 0 1 .75 8m11.384 6.848-.384-.64a7.2 7.2 0 0 1-2.007.831l.18.728a8 8 0 0 0 2.211-.919M15.251 8q0 .547-.082 1.086l.74.112a8 8 0 0 0 0-2.398l-.74.114q.082.54.082 1.086m.516 1.918-.728-.18a7.3 7.3 0 0 1-.832 2.012l.643.387a8 8 0 0 0 .917-2.219m-6.68 5.25c-.72.11-1.453.11-2.173 0l-.112.742a8 8 0 0 0 2.396 0l-.112-.741zm4.75-2.868a7.2 7.2 0 0 1-1.537 1.534l.446.605a8 8 0 0 0 1.695-1.689zM12.3 2.163c.587.432 1.105.95 1.537 1.537l.604-.45a8 8 0 0 0-1.69-1.691zM2.163 3.7A7.2 7.2 0 0 1 3.7 2.163l-.45-.604a8 8 0 0 0-1.691 1.69l.604.45zm12.688.163-.644.387c.377.623.658 1.3.832 2.007l.728-.18a8 8 0 0 0-.916-2.214M6.913.831a7.3 7.3 0 0 1 2.172 0l.112-.74a8 8 0 0 0-2.396 0zM2.547 14.64 1 15l.36-1.549-.729-.17-.361 1.548a.75.75 0 0 0 .9.902l1.548-.357zM.786 12.612l.732.168.25-1.073A7.2 7.2 0 0 1 .96 9.74l-.727.18a8 8 0 0 0 .736 1.902l-.184.79zm3.5 1.623-1.073.25.17.731.79-.184c.6.327 1.239.574 1.902.737l.18-.728a7.2 7.2 0 0 1-1.962-.811zM8 1.5a6.5 6.5 0 0 0-6.498 6.502 6.5 6.5 0 0 0 .998 3.455l-.625 2.668L4.54 13.5a6.502 6.502 0 0 0 6.93-11A6.5 6.5 0 0 0 8 1.5"/>
-                </svg>
-            </div>
-            <div class="auth-brand-name">
-                <span>Harbinger</span>
-                <span class="auth-brand-version">v2.0</span>
-            </div>
-            <h1 class="auth-brand-headline">팀에 합류하세요.</h1>
-            <p class="auth-brand-sub">관리자 승인 후 즉시 공지 자동화를 시작할 수 있습니다.</p>
-        </div>
-        <div style="font-size: .8rem; opacity: .7;">© 2025 Harbinger Project</div>
-    </div>
-
-    <div class="auth-form-panel">
-        <div class="auth-form-card">
-            <h2 class="auth-form-title">계정 등록</h2>
-            <p class="auth-form-sub">관리자 승인을 위해 정확한 정보를 입력해 주세요.</p>
-
-            <form action="/auth/register" method="POST">
-                <div class="mb-3">
-                    <label for="user_name" class="form-label">이름</label>
-                    <input type="text" id="user_name" name="user_name" class="form-control form-control-lg" required {{if .Form}}value="{{.Form.UserName}}"{{end}}>
-                </div>
-                <div class="mb-3">
-                    <label for="email" class="form-label">이메일</label>
-                    <input type="email" id="email" name="email" class="form-control form-control-lg" required {{if .Form}}value="{{.Form.Email}}"{{end}}>
-                </div>
-                <div class="mb-3">
-                    <label for="organization" class="form-label">조직 <span class="text-subtle" style="font-weight: 400;">(선택)</span></label>
-                    <input type="text" id="organization" name="organization" class="form-control form-control-lg" {{if .Form}}value="{{.Form.Organization}}"{{end}}>
-                </div>
-
-                <button type="submit" class="btn btn-primary btn-lg w-100">사용 신청</button>
-            </form>
-
-            <div class="text-center mt-4" style="font-size: .9rem;">
-                <a href="/auth/login">이미 계정이 있으신가요?</a>
+            <span class="ag-auth__logo-box"><i class="ph ph-megaphone-simple"></i></span>
+            <div class="ag-auth__name">Harbinger <span class="ag-auth__version">v2.0</span></div>
+            <h1 class="ag-auth__headline">팀에 합류하세요</h1>
+            <p class="ag-auth__sub">가입하면 공지 자동화를 바로 시작할 수 있습니다(설정에 따라 관리자 승인 후).</p>
+            <div class="ag-auth__features">
+                <div class="ag-auth__feature"><i class="ph ph-users-three"></i>채널 그룹 · Block Kit 템플릿으로 정시 발송</div>
+                <div class="ag-auth__feature"><i class="ph ph-shield-check"></i>이메일 + OTP 2단계 인증</div>
+                <div class="ag-auth__feature"><i class="ph ph-clock-counter-clockwise"></i>로그인 · 계정 · 설정 변경은 감사 로그에 기록</div>
             </div>
         </div>
-    </div>
+        <div class="ag-auth__copyright">&copy; Harbinger</div>
+    </aside>
+
+    <main class="ag-auth__panel">
+        <div class="ag-auth__card">
+            <div class="ag-auth__mobile-head">
+                <span class="ag-brand-mark"><i class="ph ph-megaphone-simple"></i></span>
+                <h2>Harbinger</h2>
+                <p>Slack 공지 스케줄러</p>
+            </div>
+
+            <div>
+                <h2 class="ag-auth__title">사용 신청</h2>
+                <p class="ag-auth__desc">관리자가 확인할 수 있게 정확한 정보를 입력하세요. Slack 프로필과 같은 이메일을 쓰세요.</p>
+            </div>
+
+            <div class="ag-auth__glass">
+                {{if .FlashError}}
+                <div class="ag-alert ag-alert--crit" role="alert">
+                    <i class="ph-fill ph-warning-circle"></i>
+                    <p>{{.FlashError}}</p>
+                </div>
+                {{end}}
+                <form action="/auth/register" method="POST" class="ag-stack">
+                    <div class="ag-field">
+                        <label class="ag-label" for="user_name">이름 <span class="ag-req">*</span></label>
+                        <input class="ag-input" type="text" id="user_name" name="user_name" required {{if .Form}}value="{{.Form.UserName}}"{{end}}>
+                    </div>
+                    <div class="ag-field">
+                        <label class="ag-label" for="email">이메일 <span class="ag-req">*</span></label>
+                        <input class="ag-input" type="email" id="email" name="email" required autocomplete="email" {{if .Form}}value="{{.Form.Email}}"{{end}}>
+                    </div>
+                    <div class="ag-field">
+                        <label class="ag-label" for="organization">조직</label>
+                        <input class="ag-input" type="text" id="organization" name="organization" {{if .Form}}value="{{.Form.Organization}}"{{end}}>
+                        <span class="ag-hint">선택</span>
+                    </div>
+                    <button type="submit" class="ag-btn ag-btn--primary ag-btn--lg ag-btn--block ag-btn--square">사용 신청</button>
+                </form>
+                <div class="ag-auth__foot">이미 계정이 있으신가요? <a href="/auth/login">로그인</a></div>
+            </div>
+        </div>
+    </main>
 </div>

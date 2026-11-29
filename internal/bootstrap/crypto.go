@@ -30,11 +30,12 @@ func ReadEncryptionKey(db sqlx.Queryer) (string, error) {
 // InitCrypto 는 마스터 키를 보장하고 secret 패키지에 등록합니다.
 //
 // encryption_key 가 없으면 새로 만들어 패스프레이즈로 감싸 저장하고,
-// 있으면 패스프레이즈로 풀어 씁니다. 패스프레이즈가 다르면 부팅을 거부합니다
+// 있으면 패스프레이즈로 풀어 씁니다. 패스프레이즈가 다르면 실패합니다
 // (다른 패스프레이즈로 새 키를 만들면 기존 암호문을 영영 풀 수 없게 되므로).
+// 설치 위저드(마지막 단계 OTP 등록 전)와 정상 기동이 같이 씁니다.
 func InitCrypto(db *sqlx.DB, passphrase string) error {
 	if passphrase == "" {
-		return errors.New("HARBINGER_CONFIG_PASSPHRASE 가 비어 있습니다")
+		return errors.New("패스프레이즈가 비어 있습니다")
 	}
 	stored, err := ReadEncryptionKey(db)
 	if err != nil {

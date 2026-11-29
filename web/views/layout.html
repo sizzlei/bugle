@@ -8,371 +8,347 @@
     <link rel="icon" type="image/svg+xml" href="/public/favicon.svg">
     <link rel="alternate icon" type="image/png" href="/public/favicon.png">
 
-    <link href="/public/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="/public/css/easymde.min.css">
-    <link rel="stylesheet" href="/public/css/style.css?v=9">
-
-    <script>
-        // 다크모드 사전 적용 (FOUC 방지)
-        // 1순위: 서버가 로그인 시 set 한 'harbinger_theme' 쿠키 (개인별 DB 저장값)
-        // 2순위: 비로그인 페이지 등에서 사용된 localStorage 폴백
-        (function() {
+    {{/* 테마 시드 — 라이트가 기본입니다. argus.js 는 localStorage.ag-theme 이 비면 다크로 떨어지므로 첫 페인트 전에 채웁니다.
+         로그인 사용자는 서버에 저장한 선호(harbinger_theme 쿠키, 로그인 때 발급)가 우선입니다. */}}
+    <script nonce="{{.cspNonce}}">
+        (function () {
             try {
                 var m = document.cookie.match(/(?:^|;\s*)harbinger_theme=([^;]+)/);
-                var t = m ? decodeURIComponent(m[1]) : localStorage.getItem('harbinger-theme');
-                if (t === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+                var t = m ? decodeURIComponent(m[1]) : (localStorage.getItem('ag-theme') || 'light');
+                if (t !== 'dark') t = 'light';
+                localStorage.setItem('ag-theme', t);
+                if (t === 'dark') document.documentElement.removeAttribute('data-theme');
             } catch (e) {}
         })();
     </script>
 
-    <!-- 페이지 본문(embed)의 인라인 스크립트가 사용하는 라이브러리는 head에서 동기 로드해
-         body inline script 실행 시점에 사용 가능하도록 보장. -->
-    <script src="/public/js/slack_preview.js?v=3"></script>
+    {{/* Argus CSS Framework — 버전은 /public/vendor/argus.VERSION. 색 · 간격은 --ag-* 토큰, 메인 색은 violet 테마 */}}
+    <link rel="stylesheet" href="/public/fonts/fonts.css">
+    <link rel="stylesheet" href="/public/vendor/argus.min.css?v=2.0.4">
+    <link rel="stylesheet" href="/public/vendor/argus.auth-landing.min.css?v=2.0.4">
+    <link rel="stylesheet" href="/public/vendor/themes/violet.min.css?v=2.0.4">
+    <link rel="stylesheet" href="/public/vendor/phosphor/regular/style.css">
+    <link rel="stylesheet" href="/public/vendor/phosphor/duotone/style.css">
+    <link rel="stylesheet" href="/public/vendor/phosphor/fill/style.css">
+
+    <!-- 페이지 본문(embed)의 인라인 스크립트가 쓰는 라이브러리는 head 에서 동기 로드합니다. -->
+    <script src="/public/js/slack_preview.js?v=5"></script>
 </head>
 <body>
 
 {{if .UserEmail}}
-    <!-- ============= 인증된 사용자 셸 (사이드바 + 톱바 + 메인) ============= -->
-    <div class="app-shell">
+<div class="ag-app ag-app--sidebar ag-app--fluid">
 
-        <!-- ============== 사이드바 ============== -->
-        <aside class="sidebar" id="sidebar">
-            <a href="/dashboard" class="sidebar-brand">
-                <div class="logo">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" viewBox="0 0 16 16">
-                        <path d="m6.08.234.179.727a7.3 7.3 0 0 0-2.01.832l-.383-.643A7.9 7.9 0 0 1 6.079.234zm3.84 0L9.742.96a7.3 7.3 0 0 1 2.01.832l.388-.643A8 8 0 0 0 9.92.234m-8.77 3.63a8 8 0 0 0-.916 2.215l.727.18a7.3 7.3 0 0 1 .832-2.01l-.643-.386zM.75 8a7 7 0 0 1 .081-1.086L.091 6.8a8 8 0 0 0 0 2.398l.74-.112A7 7 0 0 1 .75 8m11.384 6.848-.384-.64a7.2 7.2 0 0 1-2.007.831l.18.728a8 8 0 0 0 2.211-.919M15.251 8q0 .547-.082 1.086l.74.112a8 8 0 0 0 0-2.398l-.74.114q.082.54.082 1.086m.516 1.918-.728-.18a7.3 7.3 0 0 1-.832 2.012l.643.387a8 8 0 0 0 .917-2.219m-6.68 5.25c-.72.11-1.453.11-2.173 0l-.112.742a8 8 0 0 0 2.396 0l-.112-.741zm4.75-2.868a7.2 7.2 0 0 1-1.537 1.534l.446.605a8 8 0 0 0 1.695-1.689zM12.3 2.163c.587.432 1.105.95 1.537 1.537l.604-.45a8 8 0 0 0-1.69-1.691zM2.163 3.7A7.2 7.2 0 0 1 3.7 2.163l-.45-.604a8 8 0 0 0-1.691 1.69l.604.45zm12.688.163-.644.387c.377.623.658 1.3.832 2.007l.728-.18a8 8 0 0 0-.916-2.214M6.913.831a7.3 7.3 0 0 1 2.172 0l.112-.74a8 8 0 0 0-2.396 0zM2.547 14.64 1 15l.36-1.549-.729-.17-.361 1.548a.75.75 0 0 0 .9.902l1.548-.357zM.786 12.612l.732.168.25-1.073A7.2 7.2 0 0 1 .96 9.74l-.727.18a8 8 0 0 0 .736 1.902l-.184.79zm3.5 1.623-1.073.25.17.731.79-.184c.6.327 1.239.574 1.902.737l.18-.728a7.2 7.2 0 0 1-1.962-.811zM8 1.5a6.5 6.5 0 0 0-6.498 6.502 6.5 6.5 0 0 0 .998 3.455l-.625 2.668L4.54 13.5a6.502 6.502 0 0 0 6.93-11A6.5 6.5 0 0 0 8 1.5"/>
-                    </svg>
-                </div>
-                <div class="brand-text">
-                    <span class="name">Harbinger</span>
-                    <span class="version">v2.0</span>
-                </div>
+    {{/* ─── 사이드바 — 접힘(is-collapsed) · 모바일 열림(is-open) · 그룹 접힘 상태는 argus.js 가 저장합니다 ─── */}}
+    <aside class="ag-sidebar" id="sidebar">
+        <div class="ag-sidebar__head">
+            <a href="/dashboard" class="ag-topbar__brand">
+                <span class="ag-brand-mark"><i class="ph ph-megaphone-simple"></i></span>
+                <span class="ag-topbar__brand-text">Harbinger<small>Slack 공지 스케줄러</small></span>
             </a>
+            <button class="ag-btn ag-btn--icon ag-btn--ghost ag-btn--sm ag-sidebar__toggle" type="button"
+                    data-ag-sidebar-toggle aria-label="사이드바 접기" data-tip="접기 / 펼치기">
+                <i class="ph ph-caret-left"></i>
+            </button>
+        </div>
 
-            <div class="sidebar-section">Home</div>
-            <a href="/dashboard" class="sidebar-link" data-nav="/dashboard">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>
-                <span>대시보드</span>
-            </a>
-
-            <div class="sidebar-section">운영</div>
-            <a href="/notices" class="sidebar-link" data-nav="/notices">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l18-8v18l-18-8v-2z"/><path d="M11 11.5V19a2 2 0 0 0 2 2h0a2 2 0 0 0 2-2v-7.5"/></svg>
-                <span>공지 관리</span>
-            </a>
-            <a href="/channels" class="sidebar-link" data-nav="/channels">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/><line x1="10" y1="3" x2="8" y2="21"/><line x1="16" y1="3" x2="14" y2="21"/></svg>
-                <span>채널 관리</span>
-            </a>
-            <a href="/templates" class="sidebar-link" data-nav="/templates">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
-                <span>템플릿 관리</span>
-            </a>
-            <a href="/bots" class="sidebar-link" data-nav="/bots">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="10" rx="2"/><circle cx="12" cy="5" r="2"/><path d="M12 7v4"/><line x1="8" y1="16" x2="8" y2="16"/><line x1="16" y1="16" x2="16" y2="16"/></svg>
-                <span>봇 관리</span>
-            </a>
+        <div class="ag-sidebar__nav">
+            <nav class="ag-sidebar__group" aria-label="운영" data-ag-group="operations">
+                <button class="ag-sidebar__group-toggle" type="button">운영<i class="ph ph-caret-down"></i></button>
+                <a href="/dashboard" class="ag-sidebar__item" data-nav="/dashboard" data-tip="대시보드">
+                    <i class="ph-duotone ph-squares-four"></i><span>대시보드</span>
+                </a>
+                <a href="/notices" class="ag-sidebar__item" data-nav="/notices" data-tip="공지 관리">
+                    <i class="ph-duotone ph-megaphone-simple"></i><span>공지 관리</span>
+                </a>
+                <a href="/channels" class="ag-sidebar__item" data-nav="/channels" data-tip="채널 관리">
+                    <i class="ph-duotone ph-hash"></i><span>채널 관리</span>
+                </a>
+                <a href="/templates" class="ag-sidebar__item" data-nav="/templates" data-tip="템플릿 관리">
+                    <i class="ph-duotone ph-stack"></i><span>템플릿 관리</span>
+                </a>
+                <a href="/bots" class="ag-sidebar__item" data-nav="/bots" data-tip="봇 관리">
+                    <i class="ph-duotone ph-robot"></i><span>봇 관리</span>
+                </a>
+            </nav>
 
             {{if eq .UserRole "ADMIN"}}
-            <div class="sidebar-section">시스템</div>
-            <a href="/admin/users" class="sidebar-link" data-nav="/admin/users">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                <span>사용자 관리</span>
-            </a>
+            <nav class="ag-sidebar__group" aria-label="시스템" data-ag-group="system">
+                <button class="ag-sidebar__group-toggle" type="button">시스템<i class="ph ph-caret-down"></i></button>
+                <a href="/admin/users" class="ag-sidebar__item" data-nav="/admin/users" data-tip="사용자 관리">
+                    <i class="ph-duotone ph-users-three"></i><span>사용자 관리</span>
+                </a>
+                <a href="/admin/settings" class="ag-sidebar__item" data-nav="/admin/settings" data-tip="설정">
+                    <i class="ph-duotone ph-gear-six"></i><span>설정</span>
+                </a>
+                <a href="/admin/audit" class="ag-sidebar__item" data-nav="/admin/audit" data-tip="감사 로그">
+                    <i class="ph-duotone ph-clock-counter-clockwise"></i><span>감사 로그</span>
+                </a>
+            </nav>
             {{end}}
+        </div>
+    </aside>
+    <div class="ag-sidebar-backdrop"></div>
 
-            <div class="sidebar-footer">
-                © 2025 Harbinger
-            </div>
-        </aside>
-        <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+    {{/* ─── 상단 바 — 검색 · 테마 · 사용자 메뉴(로그아웃) ─── */}}
+    <header class="ag-topbar">
+        <button class="ag-btn ag-btn--icon ag-btn--outline ag-sidebar__hamburger" type="button" data-ag-sidebar-open aria-label="메뉴 열기">
+            <i class="ph ph-list"></i>
+        </button>
 
-        <!-- ============== 톱바 ============== -->
-        <header class="topbar">
-            <button class="icon-btn d-lg-none" id="sidebarToggle" type="button" aria-label="사이드바 열기">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        <form class="ag-input-group ag-hide-sm" action="/notices" method="GET" role="search">
+            <i class="ph ph-magnifying-glass"></i>
+            <input class="ag-input ag-input--pill" type="search" name="q" placeholder="공지 제목 검색 (Enter)" aria-label="공지 검색">
+        </form>
+
+        <div class="ag-topbar__actions">
+            <button class="ag-btn ag-btn--icon ag-btn--ghost" type="button" data-ag-theme-toggle aria-label="다크 / 라이트 테마 전환">
+                <i class="ph ph-sun ag-only-dark"></i>
+                <i class="ph ph-moon ag-only-light"></i>
             </button>
 
-            <form class="topbar-search" action="/notices" method="GET" role="search">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                <input type="search" name="q" placeholder="공지 제목 검색... (Enter)" aria-label="공지 검색">
-            </form>
-
-            <div class="topbar-actions">
-                <button class="icon-btn" type="button" aria-label="테마 전환" id="themeToggle">
-                    <svg id="themeIconLight" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+            <div class="ag-dropdown">
+                <button class="ag-user" type="button" data-ag-dropdown aria-haspopup="menu" aria-expanded="false">
+                    <span class="ag-avatar ag-avatar--sm">{{slice .UserEmail 0 1}}</span>
+                    <span class="ag-user__text">
+                        <span class="ag-user__name">{{.user_name}}</span>
+                        <span class="ag-user__meta">{{.UserEmail}}</span>
+                    </span>
+                    <i class="ph ph-caret-down"></i>
                 </button>
-                <a href="/auth/logout" class="icon-btn" aria-label="로그아웃" title="로그아웃">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-                </a>
-
-                <div class="user-chip" title="{{.UserEmail}}">
-                    <div class="avatar">{{slice .UserEmail 0 1}}</div>
-                    <span class="email">{{.UserEmail}}</span>
+                <div class="ag-menu ag-menu--wide" role="menu">
+                    <div class="ag-menu__user">
+                        <span class="ag-avatar">{{slice .UserEmail 0 1}}</span>
+                        <div class="ag-min-0">
+                            <div class="ag-person__name">
+                                {{.user_name}}
+                                {{if eq .UserRole "ADMIN"}}<span class="ag-badge ag-badge--sm ag-badge--solid ag-badge--accent">ADMIN</span>{{else}}<span class="ag-badge ag-badge--sm">USERS</span>{{end}}
+                            </div>
+                            <div class="ag-person__meta">{{.UserEmail}}</div>
+                        </div>
+                    </div>
+                    <div class="ag-menu__sep"></div>
+                    {{/* 로그아웃은 POST(상태 변경) — CSRF 토큰은 아래 공통 submit 처리기가 붙입니다 */}}
+                    <form action="/auth/logout" method="POST" id="logoutForm">
+                        <button type="submit" class="ag-menu__item is-danger" role="menuitem"><i class="ph ph-sign-out"></i>로그아웃</button>
+                    </form>
                 </div>
             </div>
-        </header>
+        </div>
+    </header>
 
-        <!-- ============== 메인 ============== -->
-        <main class="main">
-            {{embed}}
-        </main>
+    <main class="ag-main">
+        {{embed}}
+    </main>
+</div>
+
+{{/* ─── 세션 만료 경고 — 25분 idle 시 표시, [세션 연장] = POST /auth/extend ─── */}}
+<dialog class="ag-modal" id="sessionWarn" aria-labelledby="sessionWarnTitle">
+    <div class="ag-modal__panel">
+        <div class="ag-modal__head">
+            <div class="ag-row">
+                <span class="ag-avatar ag-avatar--warn"><i class="ph ph-clock"></i></span>
+                <h3 id="sessionWarnTitle">세션이 곧 만료됩니다</h3>
+            </div>
+        </div>
+        <p class="ag-text-2"><strong id="sessionWarnRemain">5</strong>분 후 자동 로그아웃됩니다. 계속 작업하려면 [세션 연장]을 누르세요.</p>
+        <div class="ag-modal__foot">
+            <button type="button" class="ag-btn ag-btn--ghost" id="sessionWarnLogout">로그아웃</button>
+            <button type="button" class="ag-btn ag-btn--primary" id="sessionWarnExtend">세션 연장</button>
+        </div>
     </div>
+</dialog>
 {{else}}
-    <!-- ============= 비인증 (로그인/회원가입) ============= -->
+    {{/* 비인증 화면(로그인 · 가입 · OTP) — 각 화면이 .ag-auth 를 그립니다 */}}
     {{embed}}
 {{end}}
 
-    {{if .UserEmail}}
-    <!-- ============= 세션 만료 경고 다이얼로그 ============= -->
-    <div class="session-warn" id="sessionWarn" role="dialog" aria-modal="true" aria-labelledby="sessionWarnTitle">
-        <div class="session-warn-card">
-            <div class="session-warn-icon">
-                <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-            </div>
-            <h6 id="sessionWarnTitle" class="session-warn-title">세션이 곧 만료됩니다</h6>
-            <p class="session-warn-sub">
-                <span id="sessionWarnRemain">5</span>분 후 자동 로그아웃됩니다.<br/>
-                계속 작업하시려면 <strong>연장</strong>을 눌러주세요.
-            </p>
-            <div class="session-warn-actions">
-                <button type="button" class="btn btn-secondary btn-sm" id="sessionWarnLogout">로그아웃</button>
-                <button type="button" class="btn btn-primary btn-sm" id="sessionWarnExtend">세션 연장</button>
-            </div>
-        </div>
+{{/* ─── 토스트 — 서버 플래시(FlashSuccess/FlashError)와 HX-Trigger: harbinger-toast ─── */}}
+<div class="ag-toast-stack" id="toastStack" aria-live="polite" aria-atomic="true">
+    {{if .FlashSuccess}}
+    <div class="ag-toast ag-toast--good" role="status" data-auto-dismiss>
+        <span class="ag-dot ag-dot--good"></span>
+        <div class="ag-flex-1">{{.FlashSuccess}}</div>
+        <button class="ag-btn ag-btn--icon ag-btn--ghost ag-btn--sm" type="button" data-toast-close aria-label="닫기"><i class="ph ph-x"></i></button>
     </div>
     {{end}}
-
-    <!-- ============= 토스트 스택 ============= -->
-    <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="true">
-        {{if .FlashSuccess}}
-            <div class="toast-item is-success" data-auto-dismiss>
-                <div class="icon success">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                </div>
-                <div class="body">{{.FlashSuccess}}</div>
-                <button class="close-btn" type="button" aria-label="닫기">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                </button>
-            </div>
-        {{end}}
-        {{if .FlashError}}
-            <div class="toast-item is-error" data-auto-dismiss>
-                <div class="icon error">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-                </div>
-                <div class="body">{{.FlashError}}</div>
-                <button class="close-btn" type="button" aria-label="닫기">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                </button>
-            </div>
-        {{end}}
+    {{if .FlashError}}
+    <div class="ag-toast ag-toast--crit" role="alert" data-auto-dismiss>
+        <span class="ag-dot ag-dot--crit"></span>
+        <div class="ag-flex-1">{{.FlashError}}</div>
+        <button class="ag-btn ag-btn--icon ag-btn--ghost ag-btn--sm" type="button" data-toast-close aria-label="닫기"><i class="ph ph-x"></i></button>
     </div>
+    {{end}}
+</div>
 
-    <script src="/public/js/bootstrap.bundle.min.js"></script>
-    <script src="/public/js/easymde.min.js"></script>
-    <script src="/public/js/htmx.min.js"></script>
+<script src="/public/vendor/argus.js?v=2.0.4"></script>
+<script src="/public/js/htmx.min.js"></script>
 
-    <script>
-        // ---- 테마 토글 ----
-        // 인증된 사용자는 POST /api/me/theme 로 DB+쿠키 동시 갱신 (개인별 영구 저장).
-        // 비인증 페이지(login 등)는 localStorage 폴백.
-        (function() {
-            const btn = document.getElementById('themeToggle');
-            if (!btn) return;
+<script nonce="{{.cspNonce}}">
+    // ---- 테마: argus.js 가 data-ag-theme-toggle 로 바꾼 뒤 서버(로그인 사용자) · 쿠키에 저장 ----
+    (function () {
+        function readCsrf() {
+            const m = document.cookie.match(/(?:^|;\s*)harbinger_csrf=([^;]+)/);
+            return m ? decodeURIComponent(m[1]) : '';
+        }
+        document.addEventListener('click', function (e) {
+            if (!e.target.closest('[data-ag-theme-toggle]')) return;
+            // argus.js 의 처리기가 먼저 등록되어 이미 data-theme 을 바꿨습니다.
+            const next = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+            document.cookie = 'harbinger_theme=' + next + ';path=/;max-age=' + (60 * 60 * 24 * 365) + ';samesite=lax';
+            {{if .UserEmail}}
+            fetch('/api/me/theme', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: 'theme=' + next + '&_csrf=' + encodeURIComponent(readCsrf()),
+                credentials: 'same-origin'
+            }).catch(function () {});
+            {{end}}
+        });
+    })();
 
-            function readCsrf() {
-                const m = document.cookie.match(/(?:^|;\s*)harbinger_csrf=([^;]+)/);
-                return m ? decodeURIComponent(m[1]) : '';
+    // ---- 사이드바 현재 메뉴 ----
+    (function () {
+        const path = window.location.pathname;
+        document.querySelectorAll('.ag-sidebar__item[data-nav]').forEach(function (a) {
+            const target = a.getAttribute('data-nav');
+            if (path === target || path.startsWith(target + '/')) {
+                a.classList.add('is-active');
+                a.setAttribute('aria-current', 'page');
             }
-            function setCookie(theme) {
-                document.cookie = 'harbinger_theme=' + theme + ';path=/;max-age=' + (60*60*24*365) + ';samesite=lax';
-            }
+        });
+    })();
 
-            btn.addEventListener('click', function() {
-                const root = document.documentElement;
-                const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-                root.setAttribute('data-theme', next);
-
-                {{if .UserEmail}}
-                // 인증 상태: 서버에 영구 저장
-                fetch('/api/me/theme', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                    body: 'theme=' + next + '&_csrf=' + encodeURIComponent(readCsrf()),
-                    credentials: 'same-origin'
-                }).catch(function () {
-                    // 서버 저장 실패해도 즉시 쿠키로 폴백 → 다음 요청에서 반영
-                    setCookie(next);
-                });
-                {{else}}
-                // 비인증: localStorage 폴백
-                try { localStorage.setItem('harbinger-theme', next); } catch (e) {}
-                setCookie(next);
-                {{end}}
-            });
-        })();
-
-        // ---- 사이드바 active ----
-        (function() {
-            const path = window.location.pathname;
-            document.querySelectorAll('.sidebar-link').forEach(function(a) {
-                const target = a.getAttribute('data-nav');
-                if (target && (path === target || path.startsWith(target + '/'))) {
-                    a.classList.add('is-active');
-                }
-            });
-        })();
-
-        // ---- 모바일 사이드바 토글 ----
-        (function() {
-            const toggle = document.getElementById('sidebarToggle');
-            const sidebar = document.getElementById('sidebar');
-            const backdrop = document.getElementById('sidebarBackdrop');
-            if (!toggle || !sidebar || !backdrop) return;
-            function close() { sidebar.classList.remove('is-open'); backdrop.classList.remove('is-open'); }
-            toggle.addEventListener('click', function() {
-                sidebar.classList.toggle('is-open');
-                backdrop.classList.toggle('is-open');
-            });
-            backdrop.addEventListener('click', close);
-            document.querySelectorAll('.sidebar-link').forEach(function(a) { a.addEventListener('click', close); });
-        })();
-
-        // ---- 토스트 자동 사라짐 ----
-        (function() {
-            document.querySelectorAll('.toast-item[data-auto-dismiss]').forEach(function(t) {
-                setTimeout(function() {
-                    t.classList.add('is-leaving');
-                    setTimeout(function() { t.remove(); }, 220);
-                }, 4000);
-                const closeBtn = t.querySelector('.close-btn');
-                if (closeBtn) closeBtn.addEventListener('click', function() {
-                    t.classList.add('is-leaving');
-                    setTimeout(function() { t.remove(); }, 220);
-                });
-            });
-        })();
-
-        // ---- CSRF 토큰 자동 주입 (form submit / htmx 요청) ----
-        (function () {
-            function readCsrf() {
-                const m = document.cookie.match(/(?:^|;\s*)harbinger_csrf=([^;]+)/);
-                return m ? decodeURIComponent(m[1]) : '';
-            }
-            // 1) 모든 form 의 submit 직전에 hidden input 자동 추가 (없을 때만)
-            document.addEventListener('submit', function (e) {
-                const form = e.target;
-                if (!form || form.tagName !== 'FORM') return;
-                if (form.method && form.method.toLowerCase() === 'get') return;
-                if (form.querySelector('input[name="_csrf"]')) return;
-                const tok = readCsrf();
-                if (!tok) return;
-                const input = document.createElement('input');
-                input.type = 'hidden';
-                input.name = '_csrf';
-                input.value = tok;
-                form.appendChild(input);
-            }, true);
-
-            // 2) HTMX 요청에도 _csrf 파라미터 자동 첨부 (POST/PUT/DELETE 일 때만)
-            document.body.addEventListener('htmx:configRequest', function (evt) {
-                const verb = (evt.detail.verb || '').toUpperCase();
-                if (verb === 'GET' || verb === 'HEAD') return;
-                const tok = readCsrf();
-                if (tok) evt.detail.parameters._csrf = tok;
-            });
-        })();
-
-        {{if .UserEmail}}
-        // ---- 세션 idle 감지 + 연장 다이얼로그 ----
-        // 서버 sliding renewal 정책: 마지막 요청으로부터 30분간 활동 없으면 만료.
-        // 25분 idle 도달 시 경고 다이얼로그를 띄우고, 연장 버튼 → POST /auth/extend.
-        (function () {
-            const IDLE_WARN_MS   = 25 * 60 * 1000; // 25분
-            const IDLE_LOGOUT_MS = 30 * 60 * 1000; // 30분
-            const TICK_MS        = 30 * 1000;      // 30초마다 체크
-
-            const dlg = document.getElementById('sessionWarn');
-            const remainEl = document.getElementById('sessionWarnRemain');
-            const btnExtend = document.getElementById('sessionWarnExtend');
-            const btnLogout = document.getElementById('sessionWarnLogout');
-            if (!dlg) return;
-
-            let lastActivity = Date.now();
-            function bump() { lastActivity = Date.now(); hide(); }
-            function show() { dlg.classList.add('is-open'); }
-            function hide() { dlg.classList.remove('is-open'); }
-
-            // 사용자 인터랙션은 sliding renewal 의 트리거로 간주 (서버 요청 발생 시 자동 갱신)
-            ['click', 'keydown', 'pointerdown'].forEach(function (ev) {
-                document.addEventListener(ev, bump, { passive: true });
-            });
-            // HTMX 요청도 활동으로 간주
-            document.body.addEventListener('htmx:afterRequest', bump);
-
-            function tick() {
-                const idle = Date.now() - lastActivity;
-                if (idle >= IDLE_LOGOUT_MS) {
-                    window.location.href = '/auth/login';
-                    return;
-                }
-                if (idle >= IDLE_WARN_MS) {
-                    const remain = Math.max(1, Math.ceil((IDLE_LOGOUT_MS - idle) / 60000));
-                    if (remainEl) remainEl.textContent = remain;
-                    show();
-                }
-            }
-            setInterval(tick, TICK_MS);
-
-            // 연장 버튼: POST /auth/extend (CSRF 토큰은 글로벌 핸들러가 자동 첨부)
-            if (btnExtend) {
-                btnExtend.addEventListener('click', function () {
-                    const tok = (document.cookie.match(/(?:^|;\s*)harbinger_csrf=([^;]+)/) || [])[1] || '';
-                    fetch('/auth/extend', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                        body: '_csrf=' + encodeURIComponent(decodeURIComponent(tok)),
-                        credentials: 'same-origin'
-                    }).then(function (r) {
-                        if (!r.ok) throw new Error('extend failed');
-                        bump();
-                        // 토스트 알림
-                        document.body.dispatchEvent(new CustomEvent('harbinger-toast', {
-                            detail: { level: 'success', message: '세션이 30분 연장되었습니다.' }
-                        }));
-                    }).catch(function () {
-                        document.body.dispatchEvent(new CustomEvent('harbinger-toast', {
-                            detail: { level: 'error', message: '세션 연장 실패. 다시 로그인해 주세요.' }
-                        }));
-                        setTimeout(function () { window.location.href = '/auth/login'; }, 1200);
-                    });
-                });
-            }
-            if (btnLogout) {
-                btnLogout.addEventListener('click', function () { window.location.href = '/auth/logout'; });
-            }
-        })();
-        {{end}}
-
-        // ---- HTMX 응답으로 토스트 띄우기 (HX-Trigger: harbinger-toast) ----
-        document.body.addEventListener('harbinger-toast', function(evt) {
+    // ---- 토스트: 자동 사라짐 · 닫기 · HX-Trigger(harbinger-toast) ----
+    (function () {
+        function dismiss(t) { if (t && t.parentNode) t.remove(); }
+        function arm(t) { setTimeout(function () { dismiss(t); }, 4000); }
+        document.querySelectorAll('.ag-toast[data-auto-dismiss]').forEach(arm);
+        document.addEventListener('click', function (e) {
+            const b = e.target.closest('[data-toast-close]');
+            if (b) dismiss(b.closest('.ag-toast'));
+        });
+        document.body.addEventListener('harbinger-toast', function (evt) {
             const data = evt.detail || {};
             const stack = document.getElementById('toastStack');
             if (!stack) return;
+            const tone = data.level === 'error' ? 'crit' : 'good';
             const t = document.createElement('div');
-            t.className = 'toast-item ' + (data.level === 'error' ? 'is-error' : 'is-success');
-            t.setAttribute('data-auto-dismiss', '');
-            t.innerHTML = '<div class="icon ' + (data.level === 'error' ? 'error' : 'success') + '"></div>' +
-                          '<div class="body"></div>' +
-                          '<button class="close-btn" type="button">×</button>';
-            t.querySelector('.body').textContent = data.message || '';
+            t.className = 'ag-toast ag-toast--' + tone;
+            t.setAttribute('role', tone === 'crit' ? 'alert' : 'status');
+            const dot = document.createElement('span');
+            dot.className = 'ag-dot ag-dot--' + tone;
+            const body = document.createElement('div');
+            body.className = 'ag-flex-1';
+            body.textContent = data.message || '';   // 메시지는 textContent 로만 (HTML 주입 금지)
+            const close = document.createElement('button');
+            close.type = 'button';
+            close.className = 'ag-btn ag-btn--icon ag-btn--ghost ag-btn--sm';
+            close.setAttribute('data-toast-close', '');
+            close.setAttribute('aria-label', '닫기');
+            close.innerHTML = '<i class="ph ph-x"></i>';
+            t.append(dot, body, close);
             stack.appendChild(t);
-            setTimeout(function() {
-                t.classList.add('is-leaving');
-                setTimeout(function() { t.remove(); }, 220);
-            }, 4000);
+            arm(t);
         });
-    </script>
+    })();
+
+    // ---- 확인 대화상자 (form[data-confirm]) ----
+    // CSP 로 인라인 onsubmit 을 쓰지 않으므로 data-confirm 문구를 여기서 확인합니다.
+    // CSRF 주입보다 먼저 등록해 취소하면 이후 처리(htmx 포함)가 돌지 않게 합니다.
+    document.addEventListener('submit', function (e) {
+        const form = e.target;
+        if (!form || form.tagName !== 'FORM' || !form.dataset.confirm) return;
+        if (!window.confirm(form.dataset.confirm.replace(/\\n/g, '\n'))) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+        }
+    }, true);
+
+    // ---- CSRF 토큰 자동 주입 (form submit / htmx 요청) ----
+    (function () {
+        function readCsrf() {
+            const m = document.cookie.match(/(?:^|;\s*)harbinger_csrf=([^;]+)/);
+            return m ? decodeURIComponent(m[1]) : '';
+        }
+        document.addEventListener('submit', function (e) {
+            const form = e.target;
+            if (!form || form.tagName !== 'FORM') return;
+            if (form.method && form.method.toLowerCase() === 'get') return;
+            if (form.querySelector('input[name="_csrf"]')) return;
+            const tok = readCsrf();
+            if (!tok) return;
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = '_csrf';
+            input.value = tok;
+            form.appendChild(input);
+        }, true);
+
+        document.body.addEventListener('htmx:configRequest', function (evt) {
+            const verb = (evt.detail.verb || '').toUpperCase();
+            if (verb === 'GET' || verb === 'HEAD') return;
+            const tok = readCsrf();
+            if (tok) evt.detail.parameters._csrf = tok;
+        });
+    })();
+
+    {{if .UserEmail}}
+    // ---- 세션 idle 감지 + 연장 대화상자 ----
+    // 서버 sliding renewal: 마지막 요청으로부터 30분간 활동이 없으면 만료. 25분 idle 에 경고를 띄웁니다.
+    (function () {
+        const IDLE_WARN_MS   = 25 * 60 * 1000;
+        const IDLE_LOGOUT_MS = 30 * 60 * 1000;
+        const TICK_MS        = 30 * 1000;
+
+        const dlg = document.getElementById('sessionWarn');
+        const remainEl = document.getElementById('sessionWarnRemain');
+        const btnExtend = document.getElementById('sessionWarnExtend');
+        const btnLogout = document.getElementById('sessionWarnLogout');
+        if (!dlg) return;
+
+        let lastActivity = Date.now();
+        function show() { if (!dlg.open) dlg.showModal(); }
+        function hide() { if (dlg.open) dlg.close(); }
+        function bump() { lastActivity = Date.now(); }
+
+        ['click', 'keydown', 'pointerdown'].forEach(function (ev) {
+            document.addEventListener(ev, function (e) { if (!dlg.open || !dlg.contains(e.target)) bump(); }, { passive: true });
+        });
+        document.body.addEventListener('htmx:afterRequest', bump);
+
+        setInterval(function () {
+            const idle = Date.now() - lastActivity;
+            if (idle >= IDLE_LOGOUT_MS) { window.location.href = '/auth/login'; return; }
+            if (idle >= IDLE_WARN_MS) {
+                if (remainEl) remainEl.textContent = Math.max(1, Math.ceil((IDLE_LOGOUT_MS - idle) / 60000));
+                show();
+            }
+        }, TICK_MS);
+
+        btnExtend.addEventListener('click', function () {
+            const tok = (document.cookie.match(/(?:^|;\s*)harbinger_csrf=([^;]+)/) || [])[1] || '';
+            fetch('/auth/extend', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: '_csrf=' + encodeURIComponent(decodeURIComponent(tok)),
+                credentials: 'same-origin'
+            }).then(function (r) {
+                if (!r.ok) throw new Error('extend failed');
+                bump(); hide();
+                document.body.dispatchEvent(new CustomEvent('harbinger-toast', { detail: { level: 'success', message: '세션이 30분 연장되었습니다.' } }));
+            }).catch(function () {
+                hide();
+                document.body.dispatchEvent(new CustomEvent('harbinger-toast', { detail: { level: 'error', message: '세션 연장 실패. 다시 로그인해 주세요.' } }));
+                setTimeout(function () { window.location.href = '/auth/login'; }, 1200);
+            });
+        });
+        btnLogout.addEventListener('click', function () {
+            const f = document.getElementById('logoutForm');
+            if (f) f.requestSubmit(); else window.location.href = '/auth/login';
+        });
+    })();
+    {{end}}
+</script>
 </body>
 </html>

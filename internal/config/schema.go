@@ -54,6 +54,22 @@ type RepositoryConfig struct {
 	User     string `json:"user"`
 	Password string `json:"password"`
 	Database string `json:"database"`
+
+	// TLS 는 메타DB 연결 TLS 모드입니다(go-sql-driver/mysql tls 파라미터).
+	//   ""          : 사용 안 함
+	//   "preferred" : 서버가 지원하면 사용(인증서 검증 안 함)
+	//   "skip-verify": 사용, 인증서 검증 안 함
+	//   "true"      : 사용, 시스템 CA 로 인증서 검증
+	TLS string `json:"tls,omitempty"`
+}
+
+// ValidTLSMode 는 TLS 모드 값이 허용 값인지 반환합니다.
+func ValidTLSMode(mode string) bool {
+	switch mode {
+	case "", "preferred", "skip-verify", "true":
+		return true
+	}
+	return false
 }
 
 // Validate 는 부팅 직전 호출되며, 필수 필드 누락을 점검합니다.
@@ -78,6 +94,9 @@ func (configuration *Config) Validate() error {
 	}
 	if configuration.Repository.Port <= 0 || configuration.Repository.Port > 65535 {
 		return ErrIncompleteRepository
+	}
+	if !ValidTLSMode(configuration.Repository.TLS) {
+		return ErrInvalidTLSMode
 	}
 	switch configuration.EncryptionProvider {
 	case "local", "":

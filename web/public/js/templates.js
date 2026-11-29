@@ -1,134 +1,63 @@
-// web/public/js/templates.js
+// web/public/js/templates.js — 템플릿 화면: JSON 검증 · 정렬
+// 오류 안내는 layout 의 토스트(harbinger-toast 이벤트)로 띄운다(브라우저 alert 를 쓰지 않는다).
 
-// ----------------------------------------------------
-// Helper function to Validate JSON
-// ----------------------------------------------------
+function templateToast(message) {
+    document.body.dispatchEvent(new CustomEvent('harbinger-toast', { detail: { level: 'error', message: message } }));
+}
+
+function markJson(textarea, ok) {
+    const field = textarea.closest('.ag-field');
+    if (field) field.classList.toggle('is-invalid', !ok);
+    textarea.setAttribute('aria-invalid', ok ? 'false' : 'true');
+}
+
 function validateJson(textareaId) {
     const textarea = document.getElementById(textareaId);
-    if (!textarea) return true; // (textarea가 없으면 유효성 검사 통과)
-
+    if (!textarea) return true;
     try {
         JSON.parse(textarea.value);
-        textarea.classList.remove('is-invalid');
-        return true; // (성공)
+        markJson(textarea, true);
+        return true;
     } catch (e) {
-        textarea.classList.add('is-invalid');
-        return false; // (실패)
+        markJson(textarea, false);
+        return false;
     }
 }
 
-// ----------------------------------------------------
-// Helper function to Format JSON
-// ----------------------------------------------------
-function formatJson(textareaId) {
+function formatJson(textareaId, quiet) {
     const textarea = document.getElementById(textareaId);
     if (!textarea) return;
-
     try {
-        const parsed = JSON.parse(textarea.value);
-        // 2칸 들여쓰기 적용
-        textarea.value = JSON.stringify(parsed, null, 2); 
-        textarea.classList.remove('is-invalid');
+        textarea.value = JSON.stringify(JSON.parse(textarea.value), null, 2);
+        markJson(textarea, true);
+        textarea.dispatchEvent(new Event('input'));
     } catch (e) {
-        alert("유효하지 않은 JSON 형식입니다. 포매팅할 수 없습니다.");
-        textarea.classList.add('is-invalid');
+        markJson(textarea, false);
+        if (!quiet) templateToast('유효하지 않은 JSON 이라 정렬할 수 없습니다.');
     }
 }
 
-// ----------------------------------------------------
-// Helper function to setup Table Search
-// ----------------------------------------------------
-function setupTableSearch(inputId, tableBodyId, textClass) {
-    const searchInput = document.getElementById(inputId);
-    const tableBody = document.getElementById(tableBodyId);
-
-    if (!searchInput || !tableBody) return;
-
-    searchInput.addEventListener('keyup', function() {
-        const searchTerm = this.value.toLowerCase();
-        const rows = tableBody.getElementsByTagName('tr');
-
-        for (let i = 0; i < rows.length; i++) {
-            const row = rows[i];
-            let textElement = row.querySelector(textClass);
-            
-            if (!textElement) {
-                const tds = row.getElementsByTagName('td');
-                if (tds.length > 1) {
-                    textElement = tds[1];
-                }
-            }
-            
-            if (textElement) {
-                const textContent = (textElement.textContent || textElement.innerText).toLowerCase();
-                
-                if (textContent.indexOf(searchTerm) > -1) {
-                    row.style.display = "";
-                } else {
-                    row.style.display = "none";
-                }
-            }
-        }
-    });
-}
-
-// ----------------------------------------------------
-// (신규) Helper function to Validate Form on Submit
-// ----------------------------------------------------
 function setupFormValidation(formId, textareaId) {
     const form = document.getElementById(formId);
     if (!form) return;
-
-    form.addEventListener('submit', function(event) {
-        // 폼 전송(submit) 시 JSON 유효성 검사
-        const isValid = validateJson(textareaId);
-        
-        if (!isValid) {
-            // 유효하지 않으면, 폼 전송을 차단(prevent)
+    form.addEventListener('submit', function (event) {
+        if (!validateJson(textareaId)) {
             event.preventDefault();
-            alert("JSON 형식이 올바르지 않습니다. 수정 후 다시 시도해 주세요.");
+            templateToast('JSON 형식이 올바르지 않습니다. 수정 후 다시 시도해 주세요.');
         }
-        // (유효하면 폼은 정상적으로 서버에 전송됨)
     });
 }
 
-
-// ----------------------------------------------------
-// Initialization (DOM 로드 후 실행)
-// ----------------------------------------------------
-document.addEventListener('DOMContentLoaded', (event) => {
-    // 1. 목록 검색 초기화 (templates.html용)
-    setupTableSearch('templateSearchInput', 'templateListBody', '.template-name');
-
-    // 2. JSON 포매터 버튼 (생성 모달)
+document.addEventListener('DOMContentLoaded', function () {
     const createBtn = document.getElementById('formatJsonBtnCreate');
-    if (createBtn) {
-        createBtn.addEventListener('click', (e) => {
-            e.preventDefault();
-            formatJson('template_contents_modal');
-        });
-    }
+    if (createBtn) createBtn.addEventListener('click', function () { formatJson('template_contents_modal'); });
 
-    // 3. JSON 포매터 버튼 (수정 페이지)
     const editBtn = document.getElementById('formatJsonBtnEdit');
-    if (editBtn) {
-        editBtn.addEventListener('click', (e) => {
-            e.preventDefault();
-            formatJson('template_contents'); 
-        });
-    }
-    
-    // 4. (신규) 폼 전송 시 유효성 검사 (생성 모달)
+    if (editBtn) editBtn.addEventListener('click', function () { formatJson('template_contents'); });
+
     setupFormValidation('templateCreateForm', 'template_contents_modal');
-    
-    // 5. (신규) 폼 전송 시 유효성 검사 (수정 페이지)
-    // (templates_edit.html의 <form> 태그에 ID가 없으므로 ID를 추가해야 합니다)
-    // (우선 ID가 'templateEditForm'이라고 가정)
     setupFormValidation('templateEditForm', 'template_contents');
 
-    
-    // (선택 사항) 수정 페이지 로드 시 JSON 포매팅 자동 실행
-    if(editBtn) {
-        formatJson('template_contents');
-    }
+    // 수정 화면은 열릴 때 JSON 을 정렬해 보여 준다
+    if (editBtn) formatJson('template_contents', true);
 });

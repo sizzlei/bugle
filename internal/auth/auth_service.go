@@ -3,11 +3,16 @@ package auth
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/base64"
+	"encoding/hex"
 	"errors" // (errors.Is / ErrNoChange 정의를 위해 임포트)
 	"fmt"
 	"image/png"
 	"log"
+	"math/big"
 	"strings"
 	"time"
 
@@ -31,7 +36,11 @@ const (
 	StatusRequiresOtpSetup                       // 최초 로그인 — OTP 등록 화면으로
 	StatusRequiresOtp                            // 일반 로그인 — OTP 인증 화면으로
 	StatusDeactivated                            // 관리자가 비활성화한 계정 — 로그인 차단
+	StatusLocked                                 // 연속 OTP 실패로 잠긴 계정 — 관리자 해제 전까지 차단
 )
+
+// errRegisterFailed 는 내부 오류 상세를 숨긴 가입 실패 문구입니다.
+var errRegisterFailed = errors.New("가입 처리 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.")
 
 // ErrNoChange 는 요청한 상태가 이미 적용되어 있어 바꿀 것이 없음을 뜻합니다.
 // 실패가 아니므로 핸들러는 에러가 아닌 안내 메시지로 처리합니다.
@@ -90,22 +99,29 @@ type RegisterRequest struct {
 
 // RegisterUser 는 회원가입을 처리하고, 가입 즉시 활성화(자동 승인)됐는지 돌려줍니다.
 //
-// HARBINGER_SIGNUP_SLACK_VERIFY=true(기본):
+// Slack 본인 확인 설정(slack_verify)이 켜져 있으면(기본):
 //  1. 시스템 봇 토큰으로 Slack 워크스페이스에 해당 이메일이 있는지 검증
 //  2. verify_yn=true (자동승인) 로 users INSERT
 //     정책: Slack 이메일 검증 통과 = 신원 보장 → 별도 관리자 승인 단계 없음.
 //
-// HARBINGER_SIGNUP_SLACK_VERIFY=false (로컬 개발 · Slack 미연동 환경):
+// 꺼져 있으면 (로컬 개발 · Slack 미연동 환경):
 //   - Slack 조회 없이 verify_yn=false 로 INSERT → 관리자가 /admin/users 에서 승인해야 로그인 가능.
 func (s *Service) RegisterUser(req RegisterRequest) (approved bool, err error) {
-	approved = runtimeenv.SignupSlackVerify()
+	approved = runtimeenv.SlackVerify()
+
+	if n, err := s.store.CountActiveByEmail(req.Email); err != nil {
+		log.Printf("[ERROR] RegisterUser 이메일 중복 확인 실패: %v", err)
+		return false, errRegisterFailed
+	} else if n > 0 {
+		return false, fmt.Errorf("이미 가입된 이메일입니다. 로그인하거나 관리자에게 문의하세요.")
+	}
 
 	if approved {
 		if err := s.verifySlackMember(req.Email); err != nil {
 			return false, err
 		}
 	} else {
-		log.Printf("[INFO] RegisterUser: Slack 이메일 검증 꺼짐(HARBINGER_SIGNUP_SLACK_VERIFY=false) — 관리자 승인 대기로 가입: %s", req.Email)
+		log.Printf("[INFO] RegisterUser: Slack 본인 확인 꺼짐 — 관리자 승인 대기로 가입: %s", req.Email)
 	}
 
 	newUser := &User{
@@ -120,7 +136,7 @@ func (s *Service) RegisterUser(req RegisterRequest) (approved bool, err error) {
 
 	if err := s.store.CreateUser(newUser); err != nil {
 		log.Printf("[ERROR] RegisterUser 서비스 에러: %v", err)
-		return false, err
+		return false, errRegisterFailed // DB 오류 문구를 화면에 내보내지 않습니다
 	}
 	return approved, nil
 }
@@ -179,13 +195,19 @@ func (s *Service) CheckLoginStatus(email string) (LoginStatus, *User, error) {
 	// 4. (분기 3) 관리자가 비활성화한 계정 — 승인 여부보다 우선해 차단
 	if !user.UseYn {
 		log.Printf("[INFO] 로그인 거부: 비활성 계정 (%s)", email)
-		return StatusDeactivated, nil, nil
+		return StatusDeactivated, user, nil
+	}
+
+	// 4-1. 연속 실패로 잠긴 계정
+	if user.LockedYn {
+		log.Printf("[INFO] 로그인 거부: 잠긴 계정 (%s)", email)
+		return StatusLocked, user, nil
 	}
 
 	// 5. (분기 4) 사용자는 있으나, 관리자 승인 대기 중
 	if !user.VerifyYn { // (VerifyYn == false)
 		log.Printf("[INFO] 로그인 거부: 승인 대기 (%s)", email)
-		return StatusPendingVerification, nil, nil
+		return StatusPendingVerification, user, nil
 	}
 
 	// 6. (분기 5) 승인됨 & 최초 로그인 (OTP 등록 필요)
@@ -234,10 +256,10 @@ func (s *Service) ValidateOTP(passcode string, secretKey string) bool {
 	// 'Skew: 1' 옵션은 1 * 30초 = 총 90초(과거 30, 현재 30, 미래 30)의
 	// 시간 오차를 허용하여, 서버-클라이언트 간의 시간 불일치 문제를 해결합니다.
 	opts := totp.ValidateOpts{
-		Period:    30,                      // 30초 주기
-		Skew:      1,                       // 1 주기(30초)의 오차 허용
-		Digits:    otp.DigitsSix,           // 6자리
-		Algorithm: otp.AlgorithmSHA1,       // 표준 알고리즘
+		Period:    30,                // 30초 주기
+		Skew:      1,                 // 1 주기(30초)의 오차 허용
+		Digits:    otp.DigitsSix,     // 6자리
+		Algorithm: otp.AlgorithmSHA1, // 표준 알고리즘
 	}
 
 	valid, err := totp.ValidateCustom(passcode, secretKey, time.Now(), opts)
@@ -472,7 +494,194 @@ func (s *Service) UpdateThemePref(userID uint64, theme string) error {
 	return s.store.UpdateUserThemePref(userID, theme)
 }
 
-// RecordLogin 은 평소 로그인 성공 시 마지막 로그인 시각을 기록합니다 (관리자 화면 "최근 로그인").
-func (s *Service) RecordLogin(userID uint64) error {
+// --- 로그인 실패 잠금 ---
+
+// RecordLoginFailure 는 OTP 실패를 기록하고 잠겼는지 돌려줍니다(설정 login_max_failures 기준).
+func (s *Service) RecordLoginFailure(userID uint64) (bool, error) {
+	return s.store.RecordLoginFailure(userID, runtimeenv.LoginMaxFailures())
+}
+
+// RecordLoginSuccess 는 연속 실패 횟수를 0 으로 되돌리고 최근 로그인 시각을 남깁니다.
+func (s *Service) RecordLoginSuccess(userID uint64) error {
+	if err := s.store.ResetLoginFailures(userID); err != nil {
+		return err
+	}
 	return s.store.UpdateLastLogin(userID)
+}
+
+// UnlockUser 는 잠긴 계정을 풉니다(관리자).
+func (s *Service) UnlockUser(adminRole string, actorID, targetID uint64) (*User, error) {
+	target, err := s.requireAdminTarget(adminRole, actorID, targetID, "잠금 해제")
+	if err != nil {
+		return nil, err
+	}
+	if !target.LockedYn && target.LoginFailCount == 0 {
+		return target, fmt.Errorf("사용자(%s)는 잠겨 있지 않습니다: %w", target.Email, ErrNoChange)
+	}
+	return target, s.store.UnlockUser(targetID, actorID)
+}
+
+// ResetUserOTP 는 OTP 를 초기화하고 1회용 등록 코드를 발급합니다(관리자).
+// 돌려주는 code 원문은 발급 화면에 한 번만 보여 주고 어디에도 저장하지 않습니다(DB 에는 해시).
+func (s *Service) ResetUserOTP(adminRole string, actorID, targetID uint64) (*User, string, error) {
+	target, err := s.requireAdminTarget(adminRole, actorID, targetID, "OTP 초기화")
+	if err != nil {
+		return nil, "", err
+	}
+	code, err := NewEnrollCode()
+	if err != nil {
+		return target, "", err
+	}
+	if err := s.store.ResetUserOTP(targetID, actorID, HashEnrollCode(target.Email, code), runtimeenv.EnrollCodeTTL()); err != nil {
+		return target, "", err
+	}
+	return target, code, nil
+}
+
+// IssueEnrollCode 는 OTP 미등록 계정에 등록 코드를 발급 · 재발급합니다(이전 코드는 무효).
+func (s *Service) IssueEnrollCode(adminRole string, actorID, targetID uint64) (*User, string, error) {
+	target, err := s.requireAdminTarget(adminRole, actorID, targetID, "등록 코드 발급")
+	if err != nil {
+		return nil, "", err
+	}
+	if target.OtpCode != nil {
+		return target, "", fmt.Errorf("사용자(%s)는 이미 OTP 를 등록했습니다. OTP 를 초기화하면 등록 코드가 함께 발급됩니다", target.Email)
+	}
+	if !target.UseYn || !target.VerifyYn {
+		return target, "", fmt.Errorf("사용자(%s)는 활성 · 승인 상태가 아닙니다", target.Email)
+	}
+	code, err := NewEnrollCode()
+	if err != nil {
+		return target, "", err
+	}
+	if err := s.store.SetEnrollCode(targetID, actorID, HashEnrollCode(target.Email, code), runtimeenv.EnrollCodeTTL()); err != nil {
+		return target, "", err
+	}
+	return target, code, nil
+}
+
+// NeedsIdentityCheck 는 OTP 미등록 계정이 QR 을 받기 전에 본인 확인을 거쳐야 하는지 봅니다.
+//   - 관리자가 발급한 등록 코드가 있으면(OTP 초기화 · 재발급) 반드시 확인 — 만료 · 무효여도 확인 화면에서 재발급 안내
+//   - Slack 본인 확인이 켜져 있으면 Slack DM 코드로 확인(가입이 Slack 확인으로 자동 승인되므로)
+//   - 둘 다 아니면 가입을 관리자가 승인한 것이 본인 확인입니다(셀프 가입 · 최초 등록)
+func (s *Service) NeedsIdentityCheck(user *User) bool {
+	return user.EnrollCode != nil || runtimeenv.SlackVerify()
+}
+
+// VerifyEnrollCode 는 등록 코드를 확인합니다. 맞으면 코드를 지우고(1회용) nil.
+// 틀리면 실패 횟수를 올리고, 기준을 넘으면 코드를 무효로 합니다(invalidated=true).
+func (s *Service) VerifyEnrollCode(user *User, code string) (ok, invalidated bool, err error) {
+	if user.EnrollCode == nil || !user.EnrollCodeActive {
+		return false, true, nil
+	}
+	if subtle.ConstantTimeCompare([]byte(*user.EnrollCode), []byte(HashEnrollCode(user.Email, code))) == 1 {
+		return true, false, s.store.ConsumeEnrollCode(user.ID)
+	}
+	invalidated, err = s.store.RecordEnrollCodeFailure(user.ID, runtimeenv.EnrollCodeMaxFailures())
+	return false, invalidated, err
+}
+
+// ClearEnrollCode 는 Slack 인증 코드로 본인 확인을 마친 경우 남은 등록 코드를 지웁니다.
+func (s *Service) ClearEnrollCode(userID uint64) error {
+	return s.store.ConsumeEnrollCode(userID)
+}
+
+// enrollCodeAlphabet 은 등록 코드 문자(대문자 · 숫자, 헷갈리는 0 · O · 1 · I 제외)입니다.
+const enrollCodeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+// EnrollCodeLength 는 등록 코드 길이입니다(32^12 ≈ 2^60).
+const EnrollCodeLength = 12
+
+// NewEnrollCode 는 1회용 등록 코드를 만듭니다. 표시는 4자리씩 끊어 XXXX-XXXX-XXXX 입니다.
+func NewEnrollCode() (string, error) {
+	out := make([]byte, EnrollCodeLength)
+	for i := range out {
+		v, err := rand.Int(rand.Reader, big.NewInt(int64(len(enrollCodeAlphabet))))
+		if err != nil {
+			return "", err
+		}
+		out[i] = enrollCodeAlphabet[v.Int64()]
+	}
+	return string(out[0:4]) + "-" + string(out[4:8]) + "-" + string(out[8:12]), nil
+}
+
+// normalizeEnrollCode 는 입력의 공백 · 하이픈을 지우고 대문자로 바꿉니다.
+func normalizeEnrollCode(code string) string {
+	r := strings.NewReplacer("-", "", " ", "", "\t", "")
+	return strings.ToUpper(r.Replace(strings.TrimSpace(code)))
+}
+
+// HashEnrollCode 는 등록 코드를 DB 에 저장할 해시(SHA-256 hex)로 바꿉니다. 이메일을 섞어 다른 계정 코드와 구분합니다.
+func HashEnrollCode(email, code string) string {
+	sum := sha256.Sum256([]byte("enroll:" + strings.ToLower(email) + ":" + normalizeEnrollCode(code)))
+	return hex.EncodeToString(sum[:])
+}
+
+// --- OTP 등록 전 Slack 본인 확인 ---
+
+// SlackCodeTTL 은 Slack DM 인증 코드 유효 시간입니다.
+const SlackCodeTTL = 10 * time.Minute
+
+// SlackCodeMaxAttempts 는 인증 코드 입력 허용 횟수입니다.
+const SlackCodeMaxAttempts = 5
+
+// SendSlackVerificationCode 는 6자리 인증 코드를 만들어 시스템 봇으로 그 이메일의 Slack 사용자에게 DM 을 보냅니다.
+// 코드 원문은 돌려주지만 세션에는 해시만 저장합니다(HashCode).
+func (s *Service) SendSlackVerificationCode(email string) (string, error) {
+	code, err := randomDigits(6)
+	if err != nil {
+		return "", err
+	}
+	botToken, err := s.slackbotStore.GetBotTokenByID(SystemBotID)
+	if err != nil {
+		log.Printf("[ERROR] Slack 인증 코드: 시스템 봇(ID: %d) 토큰 조회 실패: %v", SystemBotID, err)
+		return "", fmt.Errorf("시스템 봇이 설정되지 않았습니다")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), slackLookupTimeout)
+	defer cancel()
+	client := slack.New(botToken)
+	memberID, err := lookupSlackMemberID(ctx, client, email)
+	if err != nil {
+		log.Printf("[WARN] Slack 인증 코드: 사용자 조회 실패 (%s): %v", email, err)
+		return "", fmt.Errorf("Slack 사용자를 찾지 못했습니다")
+	}
+	conv, _, _, err := client.OpenConversationContext(ctx, &slack.OpenConversationParameters{Users: []string{memberID}})
+	if err != nil {
+		log.Printf("[WARN] Slack 인증 코드: DM 열기 실패 (%s): %v", email, err)
+		return "", fmt.Errorf("Slack DM 을 열지 못했습니다")
+	}
+	text := fmt.Sprintf("Harbinger OTP 등록 인증 코드: *%s*\n%d분 안에 입력하세요. 직접 요청하지 않았다면 무시하고 관리자에게 알려 주세요.",
+		code, int(SlackCodeTTL.Minutes()))
+	if _, _, err := client.PostMessageContext(ctx, conv.ID, slack.MsgOptionText(text, false)); err != nil {
+		log.Printf("[WARN] Slack 인증 코드: DM 발송 실패 (%s): %v", email, err)
+		return "", fmt.Errorf("Slack DM 을 보내지 못했습니다")
+	}
+	return code, nil
+}
+
+// HashCode 는 인증 코드를 세션에 보관할 해시로 바꿉니다(이메일을 섞어 다른 계정 코드와 구분).
+func HashCode(email, code string) string {
+	sum := sha256.Sum256([]byte(strings.ToLower(email) + ":" + strings.TrimSpace(code)))
+	return hex.EncodeToString(sum[:])
+}
+
+// CodeMatches 는 입력 코드가 저장된 해시와 같은지 상수 시간으로 비교합니다.
+func CodeMatches(storedHash, email, code string) bool {
+	if storedHash == "" {
+		return false
+	}
+	return subtle.ConstantTimeCompare([]byte(storedHash), []byte(HashCode(email, code))) == 1
+}
+
+func randomDigits(n int) (string, error) {
+	const digits = "0123456789"
+	out := make([]byte, n)
+	for i := range out {
+		v, err := rand.Int(rand.Reader, big.NewInt(10))
+		if err != nil {
+			return "", err
+		}
+		out[i] = digits[v.Int64()]
+	}
+	return string(out), nil
 }

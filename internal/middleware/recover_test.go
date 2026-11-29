@@ -101,7 +101,7 @@ func TestErrorHandler_LogsByStatus(t *testing.T) {
 	hook := captureLogs(t)
 	app := newTestApp(ErrorHandler)
 
-	if r := get(t, app, "/fail"); r.status != fiber.StatusInternalServerError || r.body != "템플릿 렌더 실패" {
+	if r := get(t, app, "/fail"); r.status != fiber.StatusInternalServerError || strings.Contains(r.body, "템플릿 렌더 실패") {
 		t.Fatalf("/fail = %d %q", r.status, r.body)
 	}
 	if r := get(t, app, "/forbidden"); r.status != fiber.StatusForbidden {
@@ -134,16 +134,19 @@ func TestErrorHandler_LogsByStatus(t *testing.T) {
 	}
 }
 
-// 응답은 Fiber 기본 에러 핸들러와 같아야 합니다(로그만 추가).
-func TestErrorHandler_SameResponseAsDefault(t *testing.T) {
+// 응답 상태 코드는 Fiber 기본 핸들러와 같고, 본문에는 내부 에러 문자열이 들어가지 않아야 합니다.
+func TestErrorHandler_GenericBody(t *testing.T) {
 	captureLogs(t)
 	ours := newTestApp(ErrorHandler)
 	def := newTestApp(fiber.DefaultErrorHandler)
 
 	for _, path := range []string{"/panic", "/fail", "/forbidden", "/ok", "/no-such-path"} {
 		got, want := get(t, ours, path), get(t, def, path)
-		if got != want {
-			t.Errorf("%s 응답 = %+v, 기본 핸들러 = %+v", path, got, want)
+		if got.status != want.status {
+			t.Errorf("%s 상태 = %d, 기본 핸들러 = %d", path, got.status, want.status)
+		}
+		if path != "/ok" && got.body == want.body {
+			t.Errorf("%s 본문이 기본 핸들러와 같습니다(내부 문구 노출): %q", path, got.body)
 		}
 	}
 }

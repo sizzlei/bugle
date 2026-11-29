@@ -17,14 +17,14 @@ var ErrSetupRequired = errors.New("bootstrap: setup required")
 // LoadConfiguration 은 운영 부팅 흐름에서 호출되는 통합 헬퍼입니다.
 //
 // 동작:
-//  1. 경로 해석(CLI flag → HARBINGER_CONFIG_FILE → DefaultPath)
-//  2. config.LoadFromFile 로 복호화 + 검증
+//  1. 경로 해석(-config-file 플래그 → DefaultPath)
+//  2. config.LoadFromFile 로 복호화 + 검증 (패스프레이즈: config.Passphrase — 메모리 → 환경변수)
 //  3. Setup 미완료(또는 파일 부재)인 경우 ErrSetupRequired 반환 — 호출자는 Setup 모드로 분기
 //  4. 패스프레이즈 / 권한 / 스키마 등 결정적 오류는 그대로 반환 — 호출자가 fatal 종료
 func LoadConfiguration(flagPath string) (*config.Config, error) {
 	resolvedPath := config.ResolvePath(flagPath)
 
-	loaded, err := config.LoadFromFile(resolvedPath)
+	loaded, err := config.LoadFromFileWith(resolvedPath, config.Passphrase())
 	if err != nil {
 		if errors.Is(err, config.ErrFileNotFound) || errors.Is(err, config.ErrSetupIncomplete) {
 			fmt.Fprintf(os.Stderr,
@@ -46,5 +46,6 @@ func BuildDatabaseInput(loaded *config.Config) database.DBI {
 		Endpoint: loaded.Repository.Endpoint,
 		Port:     loaded.Repository.Port,
 		Database: loaded.Repository.Database,
+		TLS:      loaded.Repository.TLS,
 	}
 }

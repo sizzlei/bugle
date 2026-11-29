@@ -19,7 +19,7 @@ import (
 const lockAcquireTimeout = 5 * time.Second
 
 // Scheduler 는 매분 정각마다 발송 대상 공지를 DB 에서 가져와 noticeService 로 위임하는
-// 백그라운드 cron 워커입니다. main.go 에서 Start/Stop 으로 라이프사이클을 관리합니다.
+// 백그라운드 cron 워커입니다. cmd/harbinger/server.go 에서 Start/Stop 으로 라이프사이클을 관리합니다.
 type Scheduler struct {
 	cron          *cron.Cron
 	noticeStore   *notice.Store

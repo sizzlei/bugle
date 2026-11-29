@@ -14,8 +14,14 @@ var (
 	// 즉 그룹/타 사용자에게 read/write 권한이 노출되어 있는 상태입니다.
 	ErrFilePermission = errors.New("config: file permission too open (require chmod 0600)")
 
+	// ErrDirPermission 은 설정 파일이 있는 데이터 디렉터리 권한이 0700 보다 넓을 때 발생합니다.
+	ErrDirPermission = errors.New("config: data directory permission too open (require chmod 0700)")
+
 	// ErrPassphraseMissing 은 HARBINGER_CONFIG_PASSPHRASE 환경변수가 비어있을 때 발생합니다.
 	ErrPassphraseMissing = errors.New("config: HARBINGER_CONFIG_PASSPHRASE is required")
+
+	// ErrInvalidTLSMode 는 Repository.TLS 가 허용 값이 아닐 때 발생합니다.
+	ErrInvalidTLSMode = errors.New("config: repository tls must be one of: (empty), true, skip-verify, preferred")
 
 	// ErrInvalidPassphrase 는 KDF 로 유도된 키가 GCM 인증 태그를 통과하지 못한 경우 발생합니다.
 	// 패스프레이즈 불일치 또는 파일 변조 두 가지 원인이 있습니다.

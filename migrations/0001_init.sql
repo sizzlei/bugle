@@ -5,13 +5,37 @@
 --   * CREATE TABLE IF NOT EXISTS — Setup 위저드가 빈 DB 에 자동 실행해도, DBA 가 수동 반영해도 같은 결과
 --   * AUTO_INCREMENT 시작값 제거
 --   * users.otp_code varchar(50) → varchar(255) : AES-256-GCM 암호문(base64) 저장
---   * system_settings 추가 : 설치 표준의 마스터 키(lpp:v1) 보관용 키-값 테이블
+--   * system_settings 추가 : 설치 표준의 마스터 키(lpp:v1) · 운영 설정값 보관용 키-값 테이블
+--   * users.login_fail_count · locked_yn 추가 : 연속 로그인 실패 잠금
+--   * users.enroll_code · enroll_code_expire_dt · enroll_code_fail_count 추가 : 관리자 발급 1회용 OTP 등록 코드
+--   * audit_logs 추가 : 감사 로그
+--   (아직 배포 전이라 변경은 모두 이 파일에 반영합니다 — 별도 ALTER 파일 없음)
 --
 -- 테이블 생성 순서는 FK 참조 순서(slackbot_config · templates · channel_groups → notice_schedules)와 무관하게
 -- 실행되도록 FOREIGN_KEY_CHECKS 를 잠시 끕니다.
 
 SET NAMES utf8mb4;
 SET @OLD_FOREIGN_KEY_CHECKS = @@FOREIGN_KEY_CHECKS, FOREIGN_KEY_CHECKS = 0;
+
+--
+-- Table structure for table `audit_logs`
+--
+
+CREATE TABLE IF NOT EXISTS `audit_logs` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT COMMENT '감사 로그 ID',
+  `action_type` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL COMMENT '행위 유형 (LOGIN_SUCCESS · SETTING_UPDATE 등)',
+  `target_type` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL COMMENT '대상 유형 (USER · SETTING · BOT 등)',
+  `target_id` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL COMMENT '대상 ID',
+  `detail_contents` varchar(1000) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL COMMENT '상세 내용 (비밀값 미포함)',
+  `client_ip` varchar(45) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL COMMENT '요청 IP',
+  `created_id` bigint unsigned DEFAULT NULL COMMENT '행위자 ID (users.id, 로그인 전 · 시스템은 NULL)',
+  `created_email` varchar(150) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL COMMENT '행위자 이메일 (기록 시점 값)',
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '생성 일시',
+  PRIMARY KEY (`id`) USING BTREE,
+  KEY `idx_audit_logs_01` (`created_at`) USING BTREE,
+  KEY `idx_audit_logs_02` (`action_type`,`created_at`) USING BTREE,
+  KEY `idx_audit_logs_03` (`created_id`,`created_at`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC COMMENT='감사 로그 (추가 전용 — 수정하지 않으므로 updated_at 없음)';
 
 --
 -- Table structure for table `channel_details`
@@ -178,6 +202,11 @@ CREATE TABLE IF NOT EXISTS `users` (
   `verify_yn` tinyint(1) NOT NULL DEFAULT '0' COMMENT '관리자 승인 여부',
   `use_yn` tinyint(1) NOT NULL DEFAULT '1' COMMENT '사용 여부 (0=비활성 계정, 로그인 차단)',
   `delete_yn` tinyint(1) NOT NULL DEFAULT '0' COMMENT '삭제(익명화) 여부 (1=개인정보 삭제 완료, 관리 목록에서 숨김)',
+  `login_fail_count` int unsigned NOT NULL DEFAULT '0' COMMENT '연속 로그인(OTP) 실패 횟수 (성공 시 0)',
+  `locked_yn` tinyint(1) NOT NULL DEFAULT '0' COMMENT '로그인 잠금 여부 (1=연속 실패 초과로 잠김, 관리자가 해제)',
+  `enroll_code` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL COMMENT 'OTP 등록 코드 해시 (SHA-256 hex, 원문 미저장 · 사용하면 NULL)',
+  `enroll_code_expire_dt` datetime DEFAULT NULL COMMENT 'OTP 등록 코드 만료 일시 (연속 실패 초과 시 즉시 만료)',
+  `enroll_code_fail_count` int unsigned NOT NULL DEFAULT '0' COMMENT 'OTP 등록 코드 연속 실패 횟수',
   `updated_by` bigint unsigned DEFAULT NULL COMMENT '수정자 ID (논리상 users.id 참조)',
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '생성 일시',
   `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '수정 일시',

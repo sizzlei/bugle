@@ -47,7 +47,7 @@ func (s *writeCountingStorage) Close() error { return nil }
 func TestHandleExtendSession_SavesSession(t *testing.T) {
 	storage := &writeCountingStorage{data: map[string][]byte{}}
 	store := session.New(session.Config{Storage: storage})
-	h := NewAuthHandler(&Service{}, store)
+	h := NewAuthHandler(&Service{}, store, nil)
 
 	app := fiber.New()
 	app.Get("/seed", func(c *fiber.Ctx) error {

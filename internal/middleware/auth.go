@@ -47,7 +47,7 @@ type IsUserActiveFunc func(userID uint64) (bool, error)
 const sessionActiveCheckedAt = "active_checked_at"
 
 // localsAuthChecked 는 이 요청에서 AuthMiddleware 확인을 이미 통과했다는 요청 단위 표시입니다.
-// main.go 의 Group("/") 미들웨어는 모든 경로에 걸려 /admin/* 는 AuthMiddleware 를 두 번 지나는데,
+// cmd/harbinger/server.go 의 Group("/") 미들웨어는 모든 경로에 걸려 /admin/* 는 AuthMiddleware 를 두 번 지나는데,
 // 두 번째는 세션 DB 읽기 · 쓰기 없이 넘깁니다. 확인을 통과했을 때만 남기므로 실패한 요청은 해당 없음.
 const localsAuthChecked = "auth_checked"
 

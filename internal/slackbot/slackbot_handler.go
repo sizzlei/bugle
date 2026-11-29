@@ -8,7 +8,9 @@ import (
 	"github.com/gofiber/fiber/v2/middleware/session" // (플래시 메시지용)
 	log "github.com/sirupsen/logrus"
 
+	"harbinger/internal/audit"
 	"harbinger/internal/flash"
+	"harbinger/internal/policy"
 )
 
 // SlackbotHandler 는 Slack 봇(토큰) CRUD 라우트를 처리합니다.
@@ -16,6 +18,19 @@ import (
 type SlackbotHandler struct {
 	service *Service
 	store   *session.Store
+	audit   *audit.Store
+}
+
+// WithAudit 는 봇 생성 · 수정 · 삭제(토큰 변경 포함)를 감사 로그에 남기도록 설정합니다.
+func (h *SlackbotHandler) WithAudit(a *audit.Store) *SlackbotHandler {
+	h.audit = a
+	return h
+}
+
+func (h *SlackbotHandler) log(c *fiber.Ctx, action string, id uint64, detail string) {
+	if h.audit != nil {
+		h.audit.Log(c, action, "BOT", strconv.FormatUint(id, 10), detail)
+	}
 }
 
 // NewSlackbotHandler 는 SlackbotHandler 의 생성자입니다.
@@ -78,6 +93,7 @@ func (h *SlackbotHandler) HandleCreateBot(c *fiber.Ctx) error {
 		flash.Error(c, h.store, "봇 생성 실패: "+err.Error())
 	} else {
 		flash.Success(c, h.store, "Slack 봇이 성공적으로 등록되었습니다.")
+		h.log(c, audit.ActionBotCreate, 0, "이름="+form.BotName)
 	}
 
 	return c.Redirect("/bots")
@@ -89,7 +105,7 @@ func (h *SlackbotHandler) HandleShowEditBotPage(c *fiber.Ctx) error {
 	if err != nil || id <= 0 {
 		return c.Status(400).SendString("유효하지 않은 ID입니다.")
 	}
-	
+
 	// (신규) 기본 봇(ID=1)은 수정 페이지 접근 차단 (UI 보호)
 	if id == 1 {
 		flash.Error(c, h.store, "기본 봇(ID: 1)은 수정할 수 없습니다.")
@@ -101,6 +117,12 @@ func (h *SlackbotHandler) HandleShowEditBotPage(c *fiber.Ctx) error {
 	if err != nil {
 		log.Errorf("봇 조회 실패(ID: %d): %v", id, err)
 		return c.Status(404).SendString("봇을 찾을 수 없습니다.")
+	}
+
+	// 수정 화면도 수정 권한(작성자 또는 ADMIN)이 있을 때만 보여줍니다 — 저장 API 와 같은 기준.
+	if err := policy.CanModifyResource(c.Locals("user_id").(uint64), c.Locals("user_role").(string), uint64(bot.CreatedID), "봇"); err != nil {
+		flash.Error(c, h.store, err.Error())
+		return c.Redirect("/bots")
 	}
 
 	// 2. Locals에서 UserRole 가져오기
@@ -149,6 +171,11 @@ func (h *SlackbotHandler) HandleUpdateBot(c *fiber.Ctx) error {
 		flash.Error(c, h.store, "봇 수정 실패: "+err.Error())
 	} else {
 		flash.Success(c, h.store, "봇(ID: "+strconv.Itoa(id)+")이 성공적으로 수정되었습니다.")
+		detail := "이름=" + form.BotName
+		if form.BotToken != "" {
+			detail += ", 토큰 변경"
+		}
+		h.log(c, audit.ActionBotUpdate, uint64(id), detail)
 	}
 
 	return c.Redirect("/bots")
@@ -173,6 +200,7 @@ func (h *SlackbotHandler) HandleDeleteBot(c *fiber.Ctx) error {
 		flash.Error(c, h.store, "봇 삭제 실패: "+err.Error())
 	} else {
 		flash.Success(c, h.store, "봇(ID: "+strconv.Itoa(id)+")이 성공적으로 삭제되었습니다.")
+		h.log(c, audit.ActionBotDelete, uint64(id), "")
 	}
 
 	return c.Redirect("/bots")

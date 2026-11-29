@@ -48,7 +48,7 @@ func Recover() fiber.Handler {
 
 // ErrorHandler 는 핸들러가 반환한 에러를 응답으로 바꿉니다.
 //
-// 응답은 Fiber 기본값(fiber.DefaultErrorHandler)과 같고, 기본값에는 없던 로그를 남깁니다.
+// 상세(에러 문자열 · SQL · 경로)는 서버 로그에만 남기고, 응답에는 상태별 일반 문구만 보냅니다.
 // 5xx 는 Error, 4xx(CSRF 거절 · 없는 경로 등)는 Warn 입니다.
 func ErrorHandler(c *fiber.Ctx, err error) error {
 	code := fiber.StatusInternalServerError
@@ -66,5 +66,24 @@ func ErrorHandler(c *fiber.Ctx, err error) error {
 		}
 	}
 
-	return fiber.DefaultErrorHandler(c, err)
+	c.Set(fiber.HeaderContentType, fiber.MIMETextPlainCharsetUTF8)
+	return c.Status(code).SendString(publicMessage(code))
+}
+
+// publicMessage 는 응답에 내보내는 일반 문구입니다.
+func publicMessage(code int) string {
+	switch {
+	case code == fiber.StatusNotFound:
+		return "페이지를 찾을 수 없습니다."
+	case code == fiber.StatusForbidden:
+		return "요청이 거부되었습니다. 페이지를 새로 고친 뒤 다시 시도하세요."
+	case code == fiber.StatusRequestEntityTooLarge:
+		return "요청 크기가 너무 큽니다."
+	case code == fiber.StatusTooManyRequests:
+		return "요청이 너무 많습니다. 잠시 후 다시 시도하세요."
+	case code >= fiber.StatusInternalServerError:
+		return "서버 오류가 발생했습니다. 잠시 후 다시 시도하세요."
+	default:
+		return "잘못된 요청입니다."
+	}
 }

@@ -1,30 +1,40 @@
-<div class="auth-shell">
-    <div class="auth-brand-panel">
+{{/* 인증 화면 — .ag-auth.ag-auth--landing (violet 그라데이션 브랜드 패널, argus.auth-landing.min.css) */}}
+<div class="ag-auth ag-auth--landing">
+    <aside class="ag-auth__brand">
         <div>
-            <div class="auth-brand-logo">
-                <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            <span class="ag-auth__logo-box"><i class="ph ph-megaphone-simple"></i></span>
+            <div class="ag-auth__name">Harbinger <span class="ag-auth__version">v2.0</span></div>
+            <h1 class="ag-auth__headline">신청을 받았습니다</h1>
+            <p class="ag-auth__sub">관리자가 승인하면 바로 로그인할 수 있습니다.</p>
+            <div class="ag-auth__features">
+                <div class="ag-auth__feature"><i class="ph ph-users-three"></i>채널 그룹 · Block Kit 템플릿으로 정시 발송</div>
+                <div class="ag-auth__feature"><i class="ph ph-shield-check"></i>이메일 + OTP 2단계 인증</div>
+                <div class="ag-auth__feature"><i class="ph ph-clock-counter-clockwise"></i>로그인 · 계정 · 설정 변경은 감사 로그에 기록</div>
             </div>
-            <div class="auth-brand-name">
-                <span>Harbinger</span>
-                <span class="auth-brand-version">v2.0</span>
-            </div>
-            <h1 class="auth-brand-headline">신청 완료!</h1>
-            <p class="auth-brand-sub">관리자 승인 후 즉시 사용하실 수 있습니다.</p>
         </div>
-        <div style="font-size: .8rem; opacity: .7;">© 2025 Harbinger Project</div>
-    </div>
+        <div class="ag-auth__copyright">&copy; Harbinger</div>
+    </aside>
 
-    <div class="auth-form-panel">
-        <div class="auth-form-card text-center">
-            <div class="empty-state-icon" style="width: 72px; height: 72px; margin: 0 auto 1.25rem;">
-                <svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+    <main class="ag-auth__panel">
+        <div class="ag-auth__card">
+            <div class="ag-auth__mobile-head">
+                <span class="ag-brand-mark"><i class="ph ph-megaphone-simple"></i></span>
+                <h2>Harbinger</h2>
+                <p>Slack 공지 스케줄러</p>
             </div>
-            <h2 class="auth-form-title">가입 신청 완료</h2>
-            <p class="auth-form-sub">
-                Harbinger에 가입 신청이 정상적으로 접수되었습니다.<br/>
-                관리자가 계정을 <strong>승인</strong>한 후 로그인이 가능합니다.
-            </p>
-            <a href="/auth/login" class="btn btn-primary btn-lg w-100 mt-3">로그인 페이지로</a>
+
+            <div>
+                <h2 class="ag-auth__title">가입 신청 완료</h2>
+                <p class="ag-auth__desc">가입 신청이 접수되었습니다. 관리자가 계정을 <strong>승인</strong>한 뒤 로그인할 수 있습니다.</p>
+            </div>
+
+            <div class="ag-auth__glass">
+                <div class="ag-alert ag-alert--info" role="status">
+                    <i class="ph-fill ph-info"></i>
+                    <p>승인되면 로그인 화면에서 이메일을 입력하고, 첫 로그인 때 OTP 를 등록합니다.</p>
+                </div>
+                <a href="/auth/login" class="ag-btn ag-btn--primary ag-btn--lg ag-btn--block ag-btn--square">로그인 화면으로</a>
+            </div>
         </div>
-    </div>
+    </main>
 </div>

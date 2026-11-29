@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"runtime"
 
 	"golang.org/x/crypto/scrypt"
@@ -41,6 +42,13 @@ type fileEnvelope struct {
 //   - ErrFilePermission      → chmod 0600 안내 후 부팅 거부
 //   - 그 외                  → fatal
 func LoadFromFile(path string) (*Config, error) {
+	return LoadFromFileWith(path, "")
+}
+
+// LoadFromFileWith 는 명시한 패스프레이즈로 설정 파일을 읽습니다.
+// passphrase 가 비면 환경 변수 HARBINGER_CONFIG_PASSPHRASE 를 씁니다.
+// 설치 위저드가 끝난 직후(재시작 없이 정상 모드로 넘어갈 때)는 폼에서 받은 값을 넘깁니다.
+func LoadFromFileWith(path, passphrase string) (*Config, error) {
 	stat, err := os.Stat(path)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
@@ -71,7 +79,13 @@ func LoadFromFile(path string) (*Config, error) {
 		return nil, ErrSchemaTooNew
 	}
 
-	passphrase := os.Getenv(PassphraseEnv)
+	if err := assertSecureDir(filepath.Dir(path)); err != nil {
+		return nil, err
+	}
+
+	if passphrase == "" {
+		passphrase = os.Getenv(PassphraseEnv)
+	}
 	if passphrase == "" {
 		return nil, ErrPassphraseMissing
 	}
@@ -161,6 +175,22 @@ func assertSecurePermission(stat fs.FileInfo) error {
 	}
 	if stat.Mode().Perm()&0o077 != 0 {
 		return ErrFilePermission
+	}
+	return nil
+}
+
+// assertSecureDir 는 설정 파일이 있는 데이터 디렉터리 권한을 검사합니다(0700 — owner 외 접근 금지).
+// 공통 지침 「비밀값 · 로그」: 설정 파일 0600, 데이터 디렉터리 0700, 넓으면 기동 거부.
+func assertSecureDir(dir string) error {
+	if runtime.GOOS == "windows" {
+		return nil
+	}
+	stat, err := os.Stat(dir)
+	if err != nil {
+		return fmt.Errorf("config: stat dir: %w", err)
+	}
+	if stat.Mode().Perm()&0o077 != 0 {
+		return ErrDirPermission
 	}
 	return nil
 }

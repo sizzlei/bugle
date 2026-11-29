@@ -1,90 +1,88 @@
-<div class="page-header">
-    <div>
-        <h1 class="page-header-title">Slack 봇 관리</h1>
-        <p class="page-header-subtitle">공지 발송에 사용할 Slack 봇(토큰)을 관리합니다.</p>
+{{/* Slack 봇 관리 — 좌: 등록된 봇 표, 우: 새 봇 등록. 토큰은 암호화 저장하고 화면에 다시 보여 주지 않는다 */}}
+<div class="ag-page">
+
+<div class="ag-page-header">
+    <div class="ag-page-header__title">
+        <h1>Slack 봇 관리</h1>
+        <p class="ag-text-2">공지 발송에 쓰는 Slack 봇(Bot User OAuth Token)을 관리합니다. 토큰은 암호화해 저장하며 다시 보여 주지 않습니다.</p>
     </div>
 </div>
 
-<div class="kpi-strip">
-    <div class="kpi">
-        <div class="kpi-label">등록된 봇</div>
-        <div class="kpi-value">{{len .Bots}}</div>
-        <div class="kpi-foot text-muted">발송 가능 봇 수</div>
-    </div>
-</div>
-
-<div class="row g-4">
-    <div class="col-lg-7">
-        <div class="card shadow-sm border-0 h-100">
-            <div class="card-body">
-                <h3 class="h5 card-title mb-3">등록된 봇 ({{len .Bots}}개)</h3>
-                
-                <div class="table-responsive">
-                    <table class="table table-hover align-middle">
-                        <thead class="table-light">
-                            <tr>
-                                <th scope="col">ID</th>
-                                <th scope="col">봇 이름</th>
-                                <th scope="col">작성자</th>
-                                <th scope="col">생성일</th>
-                                <th scope="col" style="width: 20%;">작업</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {{range .Bots}}
-                                <tr>
-                                    <td>{{.ID}}</td>
-                                    <td>
-                                        <span class="fw-bold">{{if .BotName}}{{.BotName}}{{else}}봇 이름 미정{{end}}</span>
-                                        {{if eq .ID 1}}
-                                            <span class="badge bg-primary bg-opacity-10 text-primary ms-2">기본 봇</span>
-                                        {{end}}
-                                    </td>
-                                    <td>{{.CreatedByName}}</td>
-                                    <td>{{.CreatedAt.Format "2006-01-02"}}</td>
-                                    
-                                    <td class="text-end">
-                                        <div class="d-flex justify-content-end gap-2">
-                                            {{if ne .ID 1}}
-                                                <a href="/bots/edit/{{.ID}}" class="btn btn-outline-primary btn-sm">수정</a>
-                                                
-                                                <form action="/bots/delete/{{.ID}}" method="POST" onsubmit="return confirm('정말 삭제하시겠습니까?');" class="m-0">
-                                                    <button type="submit" class="btn btn-outline-danger btn-sm">삭제</button>
-                                                </form>
-                                            {{else}}
-                                                <span class="text-muted small">(시스템 봇)</span>
-                                            {{end}}
-                                        </div>
-                                    </td>
-                                </tr>
+<div class="ag-grid">
+    <section class="ag-card ag-card--flush ag-col-8">
+        <div class="ag-card__head">
+            <div class="ag-card__heading"><span class="ag-card__icon ag-card__icon--3"><i class="ph ph-robot"></i></span><h2 class="ag-card__title">등록된 봇</h2></div>
+            <span class="ag-text-sm ag-text-3">{{len .Bots}}개</span>
+        </div>
+        <div class="ag-table-wrap">
+            <table class="ag-table ag-table--dense ag-table--sticky-end">
+                <thead>
+                    <tr>
+                        <th>봇</th>
+                        <th>작성자</th>
+                        <th>생성일</th>
+                        <th class="ag-td--actions"><span class="ag-sr-only">작업</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{range .Bots}}
+                    <tr>
+                        <td>
+                            <div class="ag-cluster">
+                                {{if ne .ID 1}}<a href="/bots/edit/{{.ID}}" class="ag-fw-500 ag-text-1">{{if .BotName}}{{.BotName}}{{else}}봇 이름 미정{{end}}</a>{{else}}<span class="ag-fw-500">{{if .BotName}}{{.BotName}}{{else}}봇 이름 미정{{end}}</span>{{end}}
+                                {{if eq .ID 1}}<span class="ag-badge ag-badge--sm ag-badge--accent">기본 봇</span>{{end}}
+                            </div>
+                            <div class="ag-text-xs ag-text-3 ag-mono">#{{.ID}}</div>
+                        </td>
+                        <td class="ag-text-2">{{.CreatedByName}}</td>
+                        <td class="ag-mono ag-text-2">{{.CreatedAt.Format "2006-01-02"}}</td>
+                        <td class="ag-td--actions">
+                            {{if ne .ID 1}}
+                            <div class="ag-row">
+                                <a href="/bots/edit/{{.ID}}" class="ag-btn ag-btn--sm ag-btn--outline"><i class="ph ph-pencil-simple"></i>수정</a>
+                                <form action="/bots/delete/{{.ID}}" method="POST" data-confirm="정말 이 봇(ID: {{.ID}})을 삭제하시겠습니까?">
+                                    <button type="submit" class="ag-btn ag-btn--sm ag-btn--icon ag-btn--ghost ag-btn--danger" aria-label="삭제" data-tip="삭제"><i class="ph ph-trash"></i></button>
+                                </form>
+                            </div>
                             {{else}}
-                                <tr><td colspan="5" class="text-center text-muted p-4">등록된 봇이 없습니다.</td></tr>
+                            <span class="ag-text-xs ag-text-3">시스템 봇</span>
                             {{end}}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
+                        </td>
+                    </tr>
+                    {{else}}
+                    <tr><td colspan="4">
+                        <div class="ag-empty">
+                            <span class="ag-empty__icon"><i class="ph ph-robot"></i></span>
+                            <p class="ag-empty__title">등록된 봇이 없습니다</p>
+                            <p class="ag-text-sm ag-text-3">오른쪽에서 봇 토큰을 등록하세요.</p>
+                        </div>
+                    </td></tr>
+                    {{end}}
+                </tbody>
+            </table>
         </div>
-    </div>
+    </section>
 
-    <div class="col-lg-5">
-        <div class="card shadow-sm border-0 h-100">
-            <div class="card-body">
-                <h3 class="h5 card-title mb-3">새 봇 등록</h3>
-                <form action="/bots" method="POST">
-                    <div class="mb-3">
-                        <label for="bot_name" class="form-label">봇 이름 (식별용):</label>
-                        <input type="text" id="bot_name" name="bot_name" class="form-control" required>
-                    </div>
-                    <div class="mb-3">
-                        <label for="bot_token" class="form-label">봇 토큰 (xoxb-):</label>
-                        <input type="text" id="bot_token" name="bot_token" class="form-control" placeholder="xoxb-..." required>
-                    </div>
-                    <div class="d-grid mt-4">
-                        <button type="submit" class="btn btn-primary">봇 등록</button>
-                    </div>
-                </form>
-            </div>
+    <section class="ag-card ag-col-4">
+        <div class="ag-card__head">
+            <div class="ag-card__heading"><span class="ag-card__icon ag-card__icon--accent"><i class="ph ph-plus"></i></span><h2 class="ag-card__title">새 봇 등록</h2></div>
         </div>
-    </div>
+        <form action="/bots" method="POST" autocomplete="off" class="ag-stack">
+            <div class="ag-field">
+                <label class="ag-label" for="bot_name">봇 이름 <span class="ag-req">*</span></label>
+                <input class="ag-input" type="text" id="bot_name" name="bot_name" required placeholder="예: 공지 봇">
+                <span class="ag-hint">화면에서 구분하는 이름입니다.</span>
+            </div>
+            <div class="ag-field">
+                <label class="ag-label" for="bot_token">봇 토큰 <span class="ag-req">*</span></label>
+                <input class="ag-input ag-input--mono" type="password" id="bot_token" name="bot_token" placeholder="xoxb-..." required autocomplete="new-password">
+                <span class="ag-hint">Bot User OAuth Token(xoxb-). 저장 후에는 다시 보여 주지 않습니다.</span>
+            </div>
+            <div class="ag-form-actions">
+                <button type="submit" class="ag-btn ag-btn--primary"><i class="ph ph-plus"></i>봇 등록</button>
+            </div>
+        </form>
+    </section>
+</div>
+
 </div>

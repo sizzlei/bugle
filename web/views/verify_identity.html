@@ -1,0 +1,71 @@
+{{/* 인증 화면 — .ag-auth.ag-auth--landing (violet 그라데이션 브랜드 패널, argus.auth-landing.min.css) */}}
+<div class="ag-auth ag-auth--landing">
+    <aside class="ag-auth__brand">
+        <div>
+            <span class="ag-auth__logo-box"><i class="ph ph-megaphone-simple"></i></span>
+            <div class="ag-auth__name">Harbinger <span class="ag-auth__version">v2.0</span></div>
+            <h1 class="ag-auth__headline">OTP 를 등록하기 전에<br>본인인지 확인합니다</h1>
+            <p class="ag-auth__sub">관리자에게 받은 등록 코드를 입력하세요.{{if .SlackEnabled}} 등록 코드가 없으면 Slack DM 으로 인증 코드를 받을 수 있습니다.{{end}}</p>
+            <div class="ag-auth__features">
+                <div class="ag-auth__feature"><i class="ph ph-users-three"></i>채널 그룹 · Block Kit 템플릿으로 정시 발송</div>
+                <div class="ag-auth__feature"><i class="ph ph-shield-check"></i>이메일 + OTP 2단계 인증</div>
+                <div class="ag-auth__feature"><i class="ph ph-clock-counter-clockwise"></i>로그인 · 계정 · 설정 변경은 감사 로그에 기록</div>
+            </div>
+        </div>
+        <div class="ag-auth__copyright">&copy; Harbinger</div>
+    </aside>
+
+    <main class="ag-auth__panel">
+        <div class="ag-auth__card">
+            <div class="ag-auth__mobile-head">
+                <span class="ag-brand-mark"><i class="ph ph-megaphone-simple"></i></span>
+                <h2>Harbinger</h2>
+                <p>Slack 공지 스케줄러</p>
+            </div>
+
+            <div>
+                <h2 class="ag-auth__title">본인 확인</h2>
+                <p class="ag-auth__desc"><strong>{{.Email}}</strong> 계정의 OTP 를 등록하려면 본인 확인이 필요합니다.</p>
+            </div>
+
+            <div class="ag-auth__glass">
+                {{if .Error}}
+                <div class="ag-alert ag-alert--crit" role="alert">
+                    <i class="ph-fill ph-warning-circle"></i>
+                    <p>{{.Error}}</p>
+                </div>
+                {{else if .Info}}
+                <div class="ag-alert ag-alert--info" role="status">
+                    <i class="ph-fill ph-info"></i>
+                    <p>{{.Info}}</p>
+                </div>
+                {{end}}
+                <form action="/auth/verify/code" method="POST" class="ag-stack">
+                    <div class="ag-field">
+                        <label class="ag-label" for="enroll_code">등록 코드 (관리자 발급)</label>
+                        <input class="ag-input ag-input--lg ag-input--mono ag-text-center" type="text" id="enroll_code" name="enroll_code" required maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX" {{if not .SlackSent}}autofocus{{end}}>
+                    </div>
+                    <button type="submit" class="ag-btn ag-btn--primary ag-btn--lg ag-btn--block ag-btn--square">등록 코드 확인</button>
+                </form>
+
+                {{if .SlackEnabled}}
+                <div class="ag-auth__divider">또는 Slack 으로 확인</div>
+                <p class="ag-text-sm ag-text-2">이 이메일의 Slack 계정으로 6자리 인증 코드({{.TTL}}분 유효)를 받으세요.</p>
+                {{if .SlackSent}}
+                <form action="/auth/verify/slack" method="POST" class="ag-stack">
+                    <div class="ag-field">
+                        <label class="ag-label ag-text-center" for="code">Slack 인증 코드 6자리</label>
+                        <input class="ag-otp-input" type="text" id="code" name="code" required maxlength="6" pattern="\d{6}" inputmode="numeric" autocomplete="one-time-code" placeholder="000000" autofocus>
+                    </div>
+                    <button type="submit" class="ag-btn ag-btn--outline ag-btn--lg ag-btn--block ag-btn--square">Slack 인증 코드 확인</button>
+                </form>
+                {{end}}
+                <form action="/auth/verify/slack-send" method="POST">
+                    <button type="submit" class="ag-btn ag-btn--ghost ag-btn--block"><i class="ph ph-slack-logo"></i>{{if .SlackSent}}Slack 인증 코드 다시 받기{{else}}Slack DM 으로 인증 코드 받기{{end}}</button>
+                </form>
+                {{end}}
+                <div class="ag-auth__foot"><a href="/auth/login">다른 계정으로 로그인</a></div>
+            </div>
+        </div>
+    </main>
+</div>

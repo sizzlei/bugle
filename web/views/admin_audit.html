@@ -1,0 +1,71 @@
+{{/* 감사 로그 — 필터 머리 + 기록 표. 최근 .Limit 건까지 */}}
+<div class="ag-page">
+
+<div class="ag-page-header">
+    <div class="ag-page-header__title">
+        <h1>감사 로그</h1>
+        <p class="ag-text-2">로그인 · 계정 조작 · 등록 코드 · 설정 변경 · 봇 토큰 변경 기록입니다. 최근 {{.Limit}}건까지 보여 줍니다.</p>
+    </div>
+</div>
+
+<section class="ag-card ag-card--flush">
+    <form action="/admin/audit" method="GET" class="ag-card__head" role="search">
+        <div class="ag-cluster">
+            <select id="f_action" name="action" class="ag-select ag-select--sm ag-select--inline" aria-label="행위">
+                <option value="">모든 행위</option>
+                {{range .Actions}}
+                <option value="{{.}}" {{if eq . $.Filter.Action}}selected{{end}}>{{.}}</option>
+                {{end}}
+            </select>
+            <div class="ag-input-group">
+                <i class="ph ph-magnifying-glass"></i>
+                <input id="f_email" type="search" name="email" value="{{.Filter.Email}}" class="ag-input ag-input--sm ag-input--pill" placeholder="행위자 이메일 (일부)" aria-label="행위자 이메일">
+            </div>
+            <div class="ag-daterange"><div class="ag-daterange__inputs">
+                <input id="f_from" type="date" name="from" value="{{.Filter.From}}" class="ag-input ag-input--sm" aria-label="시작일">
+                <span class="ag-daterange__sep">–</span>
+                <input id="f_to" type="date" name="to" value="{{.Filter.To}}" class="ag-input ag-input--sm" aria-label="종료일">
+            </div></div>
+            <button type="submit" class="ag-btn ag-btn--sm ag-btn--outline"><i class="ph ph-funnel"></i>조회</button>
+            {{if or .Filter.Action .Filter.Email .Filter.From .Filter.To}}<a href="/admin/audit" class="ag-btn ag-btn--sm ag-btn--ghost">필터 초기화</a>{{end}}
+        </div>
+    </form>
+
+    <div class="ag-table-wrap">
+        <table class="ag-table ag-table--dense">
+            <thead>
+                <tr>
+                    <th>시각</th>
+                    <th>행위</th>
+                    <th>행위자</th>
+                    <th>대상</th>
+                    <th>상세</th>
+                    <th>IP</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{range .Entries}}
+                <tr>
+                    <td class="ag-mono ag-text-2">{{.CreatedAt.Format "2006-01-02 15:04:05"}}</td>
+                    <td><span class="ag-mono ag-text-sm ag-fw-500">{{.ActionType}}</span></td>
+                    <td class="ag-text-2">{{if .CreatedEmail}}{{.CreatedEmail}}{{else}}—{{end}}</td>
+                    <td class="ag-text-2">{{if .TargetType}}{{.TargetType}}{{if .TargetID}} <span class="ag-mono">#{{.TargetID}}</span>{{end}}{{else}}—{{end}}</td>
+                    <td class="ag-text-sm">{{if .Detail}}{{.Detail}}{{end}}</td>
+                    <td class="ag-mono ag-text-2">{{if .ClientIP}}{{.ClientIP}}{{end}}</td>
+                </tr>
+                {{else}}
+                <tr><td colspan="6">
+                    <div class="ag-empty">
+                        <span class="ag-empty__icon"><i class="ph ph-list-magnifying-glass"></i></span>
+                        <p class="ag-empty__title">조건에 맞는 기록이 없습니다</p>
+                        <p class="ag-text-sm ag-text-3">행위 · 기간을 바꿔 보세요.</p>
+                    </div>
+                </td></tr>
+                {{end}}
+            </tbody>
+        </table>
+    </div>
+    {{if .Truncated}}<div class="ag-table-foot"><span>최근 {{.Limit}}건만 표시했습니다. 기간이나 행위로 좁혀 보세요.</span></div>{{end}}
+</section>
+
+</div>

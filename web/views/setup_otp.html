@@ -1,38 +1,54 @@
-<div class="auth-shell">
-    <div class="auth-brand-panel">
+{{/* 인증 화면 — .ag-auth.ag-auth--landing (violet 그라데이션 브랜드 패널, argus.auth-landing.min.css) */}}
+<div class="ag-auth ag-auth--landing">
+    <aside class="ag-auth__brand">
         <div>
-            <div class="auth-brand-logo">
-                <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            <span class="ag-auth__logo-box"><i class="ph ph-megaphone-simple"></i></span>
+            <div class="ag-auth__name">Harbinger <span class="ag-auth__version">v2.0</span></div>
+            <h1 class="ag-auth__headline">2단계 인증으로<br>안전하게 시작하세요</h1>
+            <p class="ag-auth__sub">Google Authenticator 등 TOTP 호환 앱으로 OTP 를 등록합니다.</p>
+            <div class="ag-auth__features">
+                <div class="ag-auth__feature"><i class="ph ph-users-three"></i>채널 그룹 · Block Kit 템플릿으로 정시 발송</div>
+                <div class="ag-auth__feature"><i class="ph ph-shield-check"></i>이메일 + OTP 2단계 인증</div>
+                <div class="ag-auth__feature"><i class="ph ph-clock-counter-clockwise"></i>로그인 · 계정 · 설정 변경은 감사 로그에 기록</div>
             </div>
-            <div class="auth-brand-name">
-                <span>Harbinger</span>
-                <span class="auth-brand-version">v2.0</span>
-            </div>
-            <h1 class="auth-brand-headline">2단계 인증으로<br/>안전하게 시작하세요.</h1>
-            <p class="auth-brand-sub">Google Authenticator 호환 앱으로 OTP를 등록합니다.</p>
         </div>
-        <div style="font-size: .8rem; opacity: .7;">© 2025 Harbinger Project</div>
-    </div>
+        <div class="ag-auth__copyright">&copy; Harbinger</div>
+    </aside>
 
-    <div class="auth-form-panel">
-        <div class="auth-form-card">
-            <h2 class="auth-form-title">OTP 등록</h2>
-            <p class="auth-form-sub">계정 <strong>{{.Email}}</strong> 의 OTP를 등록합니다.</p>
-
-            {{if .Error}}
-                <div class="alert alert-danger" role="alert">{{.Error}}</div>
-            {{end}}
-
-            <div class="text-center mb-4">
-                <p class="text-muted mb-2" style="font-size: .9rem;">1. 인증앱으로 QR 코드 스캔</p>
-                <img src="data:image/png;base64,{{.QRCodeImage}}" alt="OTP QR Code" class="img-fluid" style="max-width: 200px; border: 1px solid var(--border); border-radius: var(--radius);">
+    <main class="ag-auth__panel">
+        <div class="ag-auth__card">
+            <div class="ag-auth__mobile-head">
+                <span class="ag-brand-mark"><i class="ph ph-megaphone-simple"></i></span>
+                <h2>Harbinger</h2>
+                <p>Slack 공지 스케줄러</p>
             </div>
 
-            <form action="/auth/setup-otp" method="POST">
-                <label for="otp_token" class="form-label">2. 6자리 인증 코드</label>
-                <input type="text" id="otp_token" name="otp_token" class="form-control form-control-lg text-center" required maxlength="6" pattern="\d{6}" inputmode="numeric" placeholder="000000" style="letter-spacing: .5em; font-weight: 700;">
-                <button type="submit" class="btn btn-primary btn-lg w-100 mt-3">등록 완료</button>
-            </form>
+            <div>
+                <h2 class="ag-auth__title">OTP 등록</h2>
+                <p class="ag-auth__desc">계정 <strong>{{.Email}}</strong> 의 OTP 를 등록합니다.</p>
+            </div>
+
+            <div class="ag-auth__glass">
+                {{if .Error}}
+                <div class="ag-alert ag-alert--crit" role="alert">
+                    <i class="ph-fill ph-warning-circle"></i>
+                    <p>{{.Error}}</p>
+                </div>
+                {{end}}
+                <div class="ag-auth__qr">
+                    <span class="ag-auth__qr-icon"><i class="ph-duotone ph-qr-code"></i></span>
+                    <h3>인증 앱으로 QR 코드 스캔</h3>
+                    <p>앱에 계정을 추가한 뒤 표시되는 6자리 코드를 입력하세요.</p>
+                    <div class="ag-qr"><img src="data:image/png;base64,{{.QRCodeImage}}" alt="OTP 등록 QR 코드"></div>
+                </div>
+                <form action="/auth/setup-otp" method="POST" class="ag-stack">
+                    <div class="ag-field">
+                        <label class="ag-label ag-text-center" for="otp_token">인증 코드 6자리</label>
+                        <input class="ag-otp-input" type="text" id="otp_token" name="otp_token" required maxlength="6" pattern="\d{6}" inputmode="numeric" autocomplete="one-time-code" placeholder="000000" autofocus>
+                    </div>
+                    <button type="submit" class="ag-btn ag-btn--primary ag-btn--lg ag-btn--block ag-btn--square">등록 완료</button>
+                </form>
+            </div>
         </div>
-    </div>
+    </main>
 </div>

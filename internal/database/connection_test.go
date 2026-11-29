@@ -51,3 +51,17 @@ func TestConfigurePool_SetsMaxOpenConns(t *testing.T) {
 		t.Errorf("MaxOpenConnections = %d, want %d", got, maxOpenConns)
 	}
 }
+
+func TestBuildDSN_TLS(t *testing.T) {
+	cfg, err := mysql.ParseDSN(buildDSN(DBI{User: "u", Password: "p", Endpoint: "h", Port: 3306, Database: "d", TLS: "skip-verify"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.TLSConfig != "skip-verify" {
+		t.Fatalf("TLSConfig = %q", cfg.TLSConfig)
+	}
+	cfg, _ = mysql.ParseDSN(buildDSN(DBI{User: "u", Password: "p", Endpoint: "h", Port: 3306, Database: "d"}))
+	if cfg.TLSConfig != "" {
+		t.Fatalf("TLS 미사용인데 TLSConfig = %q", cfg.TLSConfig)
+	}
+}

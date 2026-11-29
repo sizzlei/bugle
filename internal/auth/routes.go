@@ -10,6 +10,10 @@ func RegisterPublicRoutes(r fiber.Router, h *AuthHandler) {
 	g.Get("/register/pending", h.HandleRegisterPending)
 	g.Get("/login", h.HandleShowLoginPage)
 	g.Post("/login", h.HandleLogin)
+	g.Get("/verify", h.HandleShowVerify)
+	g.Post("/verify/code", h.HandleProcessEnrollCode)
+	g.Post("/verify/slack-send", h.HandleSendSlackCode)
+	g.Post("/verify/slack", h.HandleProcessSlackCode)
 	g.Get("/setup-otp", h.HandleShowSetupOTP)
 	g.Post("/setup-otp", h.HandleProcessSetupOTP)
 	g.Get("/verify-otp", h.HandleShowVerifyOTP)
@@ -18,7 +22,7 @@ func RegisterPublicRoutes(r fiber.Router, h *AuthHandler) {
 
 // RegisterProtectedRoutes 는 인증된 사용자만 접근하는 라우트(로그아웃 등)를 등록합니다.
 func RegisterProtectedRoutes(r fiber.Router, h *AuthHandler) {
-	r.Get("/auth/logout", h.HandleLogout)
+	r.Post("/auth/logout", h.HandleLogout)
 	r.Post("/auth/extend", h.HandleExtendSession)
 	r.Post("/api/me/theme", h.HandleSetThemePref)
 }
@@ -33,4 +37,9 @@ func RegisterAdminRoutes(r fiber.Router, h *AuthHandler) {
 	r.Post("/users/deactivate/:id", h.HandleDeactivateUser)
 	r.Post("/users/activate/:id", h.HandleActivateUser)
 	r.Post("/users/delete/:id", h.HandleDeleteUser)
+
+	// 로그인 잠금 해제 · OTP 초기화
+	r.Post("/users/unlock/:id", h.HandleUnlockUser)
+	r.Post("/users/otp-reset/:id", h.HandleResetUserOTP)
+	r.Post("/users/enroll-code/:id", h.HandleIssueEnrollCode)
 }

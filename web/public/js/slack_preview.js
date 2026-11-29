@@ -46,7 +46,7 @@
     // mrkdwn / plain_text 양쪽에서 동일하게 적용.
     function renderPlaceholders(html) {
         return html.replace(/&lt;([a-zA-Z_][a-zA-Z0-9_]*)&gt;/g, function (_, name) {
-            return '<span class="sp-placeholder">&lt;' + name + '&gt;</span>';
+            return '<span class="ag-slack__placeholder">&lt;' + name + '&gt;</span>';
         });
     }
 
@@ -56,11 +56,11 @@
 
         // 코드 블록 (```...```) — 먼저 매치해서 내부 변환 회피
         html = html.replace(/```([\s\S]+?)```/g, function (_, code) {
-            return '<pre class="sp-code">' + code.trim() + '</pre>';
+            return '<pre class="ag-slack__code">' + code.trim() + '</pre>';
         });
 
         // 인라인 코드
-        html = html.replace(/`([^`\n]+)`/g, '<code class="sp-inline-code">$1</code>');
+        html = html.replace(/`([^`\n]+)`/g, '<code class="ag-slack__inline-code">$1</code>');
 
         // 링크 <URL|label> / <URL>
         html = html.replace(/&lt;(https?:\/\/[^|&]+)\|([^&]+)&gt;/g,
@@ -69,11 +69,11 @@
             '<a href="$1" target="_blank" rel="noopener">$1</a>');
 
         // 멘션
-        html = html.replace(/&lt;!here&gt;/g,    '<span class="sp-mention">@here</span>');
-        html = html.replace(/&lt;!channel&gt;/g, '<span class="sp-mention">@channel</span>');
-        html = html.replace(/&lt;!everyone&gt;/g,'<span class="sp-mention">@everyone</span>');
-        html = html.replace(/&lt;@([A-Z0-9]+)&gt;/g, '<span class="sp-mention">@$1</span>');
-        html = html.replace(/&lt;#([A-Z0-9]+)\|([^&]+)&gt;/g, '<span class="sp-mention">#$2</span>');
+        html = html.replace(/&lt;!here&gt;/g,    '<span class="ag-slack__mention">@here</span>');
+        html = html.replace(/&lt;!channel&gt;/g, '<span class="ag-slack__mention">@channel</span>');
+        html = html.replace(/&lt;!everyone&gt;/g,'<span class="ag-slack__mention">@everyone</span>');
+        html = html.replace(/&lt;@([A-Z0-9]+)&gt;/g, '<span class="ag-slack__mention">@$1</span>');
+        html = html.replace(/&lt;#([A-Z0-9]+)\|([^&]+)&gt;/g, '<span class="ag-slack__mention">#$2</span>');
 
         // 굵게/이탤릭/취소선 (관대한 규칙)
         // - *bold*  : 가장 가까운 매칭, 안에 *나 줄바꿈은 못 들어옴
@@ -111,40 +111,40 @@
 
     // ----- 개별 블록 렌더 -----
     function renderSection(block) {
-        let html = '<div class="sp-block sp-section">';
+        let html = '<div class="ag-slack__block ag-slack__section">';
         if (block.text) {
-            html += '<div class="sp-text">' + renderTextObject(block.text) + '</div>';
+            html += '<div class="ag-slack__text">' + renderTextObject(block.text) + '</div>';
         }
         if (Array.isArray(block.fields) && block.fields.length) {
-            html += '<div class="sp-fields">';
+            html += '<div class="ag-slack__fields">';
             block.fields.forEach(function (f) {
-                html += '<div class="sp-field">' + renderTextObject(f) + '</div>';
+                html += '<div class="ag-slack__field">' + renderTextObject(f) + '</div>';
             });
             html += '</div>';
         }
         if (block.accessory && block.accessory.type === 'image' && block.accessory.image_url) {
-            html += '<img class="sp-accessory" src="' + escapeHtml(block.accessory.image_url) + '" alt="' + escapeHtml(block.accessory.alt_text || '') + '">';
+            html += '<img class="ag-slack__accessory" src="' + escapeHtml(block.accessory.image_url) + '" alt="' + escapeHtml(block.accessory.alt_text || '') + '">';
         }
         html += '</div>';
         return html;
     }
 
     function renderHeader(block) {
-        return '<div class="sp-block sp-header">' + renderTextObject(block.text) + '</div>';
+        return '<div class="ag-slack__block ag-slack__header">' + renderTextObject(block.text) + '</div>';
     }
 
     function renderDivider() {
-        return '<div class="sp-block sp-divider"></div>';
+        return '<div class="ag-slack__block ag-slack__divider"></div>';
     }
 
     function renderContext(block) {
-        let html = '<div class="sp-block sp-context">';
+        let html = '<div class="ag-slack__block ag-slack__context">';
         if (Array.isArray(block.elements)) {
             block.elements.forEach(function (el) {
                 if (el.type === 'image' && el.image_url) {
-                    html += '<img class="sp-ctx-img" src="' + escapeHtml(el.image_url) + '" alt="' + escapeHtml(el.alt_text || '') + '">';
+                    html += '<img class="ag-slack__ctx-img" src="' + escapeHtml(el.image_url) + '" alt="' + escapeHtml(el.alt_text || '') + '">';
                 } else if (el.type === 'mrkdwn' || el.type === 'plain_text') {
-                    html += '<span class="sp-ctx-text">' + renderTextObject(el) + '</span>';
+                    html += '<span class="ag-slack__ctx-text">' + renderTextObject(el) + '</span>';
                 }
             });
         }
@@ -153,21 +153,21 @@
     }
 
     function renderImage(block) {
-        let html = '<div class="sp-block sp-image-block">';
-        if (block.title) html += '<div class="sp-image-title">' + renderTextObject(block.title) + '</div>';
-        if (block.image_url) html += '<img class="sp-image" src="' + escapeHtml(block.image_url) + '" alt="' + escapeHtml(block.alt_text || '') + '">';
+        let html = '<div class="ag-slack__block ag-slack__image-block">';
+        if (block.title) html += '<div class="ag-slack__image-title">' + renderTextObject(block.title) + '</div>';
+        if (block.image_url) html += '<img class="ag-slack__image" src="' + escapeHtml(block.image_url) + '" alt="' + escapeHtml(block.alt_text || '') + '">';
         html += '</div>';
         return html;
     }
 
     function renderActions(block) {
-        let html = '<div class="sp-block sp-actions">';
+        let html = '<div class="ag-slack__block ag-slack__actions">';
         if (Array.isArray(block.elements)) {
             block.elements.forEach(function (el) {
                 if (el.type === 'button') {
                     const label = el.text ? (el.text.text || '') : '';
-                    const styleCls = el.style === 'primary' ? ' sp-btn-primary' : (el.style === 'danger' ? ' sp-btn-danger' : '');
-                    html += '<button class="sp-btn' + styleCls + '" type="button" disabled>' + escapeHtml(label) + '</button>';
+                    const styleCls = el.style === 'primary' ? ' ag-slack__btn--primary' : (el.style === 'danger' ? ' ag-slack__btn--danger' : '');
+                    html += '<button class="ag-slack__btn' + styleCls + '" type="button" disabled>' + escapeHtml(label) + '</button>';
                 }
             });
         }
@@ -185,7 +185,7 @@
                 let t = escapeHtml(el.text || '');
                 t = renderPlaceholders(t);
                 const s = el.style || {};
-                if (s.code)    t = '<code class="sp-inline-code">' + t + '</code>';
+                if (s.code)    t = '<code class="ag-slack__inline-code">' + t + '</code>';
                 if (s.bold)    t = '<strong>' + t + '</strong>';
                 if (s.italic)  t = '<em>' + t + '</em>';
                 if (s.strike)  t = '<del>' + t + '</del>';
@@ -198,11 +198,11 @@
             case 'emoji':
                 return ':' + escapeHtml(el.name || '') + ':';
             case 'broadcast':
-                return '<span class="sp-mention">@' + escapeHtml(el.range || 'channel') + '</span>';
+                return '<span class="ag-slack__mention">@' + escapeHtml(el.range || 'channel') + '</span>';
             case 'user':
-                return '<span class="sp-mention">@' + escapeHtml(el.user_id || '') + '</span>';
+                return '<span class="ag-slack__mention">@' + escapeHtml(el.user_id || '') + '</span>';
             case 'channel':
-                return '<span class="sp-mention">#' + escapeHtml(el.channel_id || '') + '</span>';
+                return '<span class="ag-slack__mention">#' + escapeHtml(el.channel_id || '') + '</span>';
             default:
                 return '';
         }
@@ -211,7 +211,7 @@
         return (sec.elements || []).map(renderRichTextElement).join('');
     }
     function renderRichText(block) {
-        let html = '<div class="sp-block sp-section"><div class="sp-text">';
+        let html = '<div class="ag-slack__block ag-slack__section"><div class="ag-slack__text">';
         (block.elements || []).forEach(function (sub) {
             switch (sub.type) {
                 case 'rich_text_section':
@@ -219,7 +219,7 @@
                     break;
                 case 'rich_text_list': {
                     const tag = sub.style === 'ordered' ? 'ol' : 'ul';
-                    html += '<' + tag + ' style="margin: .25rem 0 .25rem 1.25rem; padding: 0;">';
+                    html += '<' + tag + '>';
                     (sub.elements || []).forEach(function (li) {
                         html += '<li>' + renderRichTextSection(li) + '</li>';
                     });
@@ -227,11 +227,11 @@
                     break;
                 }
                 case 'rich_text_quote':
-                    html += '<blockquote style="border-left: 3px solid var(--border); padding-left: .65rem; color: var(--text-muted); margin: .35rem 0;">' +
+                    html += '<blockquote>' +
                             renderRichTextSection(sub) + '</blockquote>';
                     break;
                 case 'rich_text_preformatted':
-                    html += '<pre class="sp-code">' + renderRichTextSection(sub) + '</pre>';
+                    html += '<pre class="ag-slack__code">' + renderRichTextSection(sub) + '</pre>';
                     break;
             }
         });
@@ -250,7 +250,7 @@
             case 'actions':   return renderActions(block);
             case 'rich_text': return renderRichText(block);
             default:
-                return '<div class="sp-block sp-unknown">지원되지 않는 블록 type: <code>' + escapeHtml(block.type) + '</code></div>';
+                return '<div class="ag-slack__block ag-slack__unknown">지원되지 않는 블록 type: <code>' + escapeHtml(block.type) + '</code></div>';
         }
     }
 
@@ -266,7 +266,7 @@
 
         let mentionHtml = '';
         if (opts.mentionText) {
-            mentionHtml = '<div class="sp-block sp-section"><div class="sp-text">' + renderMrkdwn(opts.mentionText) + '</div></div>';
+            mentionHtml = '<div class="ag-slack__block ag-slack__section"><div class="ag-slack__text">' + renderMrkdwn(opts.mentionText) + '</div></div>';
         }
 
         let bodyHtml = '';
@@ -274,12 +274,12 @@
 
         if (mode === 'PLAIN') {
             const text = (opts.contentTitle ? opts.contentTitle + '\n' : '') + (opts.plainBody || '');
-            bodyHtml = '<div class="sp-block sp-section"><div class="sp-text">' + renderMrkdwn(text) + '</div></div>';
+            bodyHtml = '<div class="ag-slack__block ag-slack__section"><div class="ag-slack__text">' + renderMrkdwn(text) + '</div></div>';
         } else {
             // ATTACHMENT — JSON 파싱
             const trimmed = (jsonStr || '').trim();
             if (!trimmed) {
-                bodyHtml = '<div class="sp-empty">템플릿 JSON을 입력하면 미리보기가 표시됩니다.</div>';
+                bodyHtml = '<div class="ag-slack__empty">템플릿 JSON을 입력하면 미리보기가 표시됩니다.</div>';
             } else {
                 try {
                     let parsed = JSON.parse(trimmed);
@@ -289,24 +289,24 @@
                         parsed = parsed.blocks;
                     }
                     if (!Array.isArray(parsed)) {
-                        errorHtml = '<div class="sp-error">JSON은 Block Kit 배열(<code>[ ... ]</code>) 형태여야 합니다. 입력하신 JSON 의 최상위는 객체로 보입니다.</div>';
+                        errorHtml = '<div class="ag-slack__error">JSON은 Block Kit 배열(<code>[ ... ]</code>) 형태여야 합니다. 입력하신 JSON 의 최상위는 객체로 보입니다.</div>';
                     } else {
                         bodyHtml = parsed.map(renderBlock).join('');
                     }
                 } catch (e) {
-                    errorHtml = '<div class="sp-error">JSON 파싱 오류: ' + escapeHtml(e.message) + '</div>';
+                    errorHtml = '<div class="ag-slack__error">JSON 파싱 오류: ' + escapeHtml(e.message) + '</div>';
                 }
             }
         }
 
         return (
-            '<div class="sp-message">' +
-                '<div class="sp-avatar">' + escapeHtml(botName.charAt(0).toUpperCase()) + '</div>' +
-                '<div class="sp-bubble">' +
-                    '<div class="sp-meta">' +
-                        '<strong class="sp-name">' + escapeHtml(botName) + '</strong>' +
-                        '<span class="sp-tag">앱</span>' +
-                        '<span class="sp-time">' + timeStr + '</span>' +
+            '<div class="ag-slack__message">' +
+                '<div class="ag-slack__avatar">' + escapeHtml(botName.charAt(0).toUpperCase()) + '</div>' +
+                '<div class="ag-slack__bubble">' +
+                    '<div class="ag-slack__meta">' +
+                        '<strong class="ag-slack__name">' + escapeHtml(botName) + '</strong>' +
+                        '<span class="ag-slack__tag">앱</span>' +
+                        '<span class="ag-slack__time">' + timeStr + '</span>' +
                     '</div>' +
                     (errorHtml ? errorHtml : (mentionHtml + bodyHtml)) +
                 '</div>' +

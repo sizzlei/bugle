@@ -34,6 +34,8 @@ func TestValidateFinalize(t *testing.T) {
 		func(p *setupPayload) { p.ConfigPassphrase = "" },
 		func(p *setupPayload) { p.ConfigPassphrase = "short" },
 		func(p *setupPayload) { p.Port = 0 },
+		func(p *setupPayload) { p.Timezone = "Mars/Base" },
+		func(p *setupPayload) { p.DBTLS = "yes" },
 	}
 	for i, mutate := range bad {
 		p := basePayload()
@@ -64,5 +66,23 @@ func TestClearInstallCredentials(t *testing.T) {
 	}
 	if p.User == "" || p.Password == "" {
 		t.Fatal("서비스 계정은 남아 있어야 합니다")
+	}
+}
+
+func TestDefaults(t *testing.T) {
+	p := basePayload()
+	if err := p.validateFinalize(); err != nil {
+		t.Fatal(err)
+	}
+	if p.Timezone != "Asia/Seoul" {
+		t.Fatalf("시간대 기본값: %q", p.Timezone)
+	}
+	if !p.slackVerify() {
+		t.Fatal("Slack 본인 확인 기본값은 켬이어야 합니다")
+	}
+	off := false
+	p.SlackVerify = &off
+	if p.slackVerify() {
+		t.Fatal("끈 값이 반영되지 않았습니다")
 	}
 }

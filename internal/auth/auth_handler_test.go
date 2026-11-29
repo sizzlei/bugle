@@ -21,7 +21,7 @@ import (
 // 참조하며 패닉했고 recover 가 없어 서버 프로세스가 종료됐습니다.
 func TestHandleShowSetupOTP_AfterWrongCode(t *testing.T) {
 	store := session.New() // 메모리 저장소 — DB 불필요
-	h := NewAuthHandler(&Service{}, store)
+	h := NewAuthHandler(&Service{}, store, nil)
 
 	app := fiber.New(fiber.Config{Views: html.New("../../web/views", ".html")})
 
@@ -33,6 +33,7 @@ func TestHandleShowSetupOTP_AfterWrongCode(t *testing.T) {
 			return err
 		}
 		sess.Set("otp_setup_email", "tester@example.com")
+		sess.Set("otp_setup_verified", true) // Slack 본인 확인(또는 꺼짐)을 통과한 상태
 		sess.Set("flash_error", wrongCodeMsg)
 		return sess.Save()
 	})
@@ -93,4 +94,26 @@ func doRequest(t *testing.T, app *fiber.App, path string, cookies []*http.Cookie
 		t.Fatalf("GET %s 실패: %v", path, err)
 	}
 	return resp
+}
+
+// 본인 확인(등록 코드 · Slack)을 거치지 않은 세션은 OTP QR 을 받을 수 없어야 합니다.
+func TestHandleShowSetupOTP_RequiresVerification(t *testing.T) {
+	store := session.New()
+	h := NewAuthHandler(&Service{}, store, nil)
+	app := fiber.New()
+	app.Get("/seed", func(c *fiber.Ctx) error {
+		sess, err := store.Get(c)
+		if err != nil {
+			return err
+		}
+		sess.Set("otp_setup_email", "tester@example.com")
+		return sess.Save()
+	})
+	app.Get("/auth/setup-otp", h.HandleShowSetupOTP)
+
+	cookies := doRequest(t, app, "/seed", nil).Cookies()
+	resp := doRequest(t, app, "/auth/setup-otp", cookies)
+	if resp.StatusCode != fiber.StatusFound || resp.Header.Get(fiber.HeaderLocation) != "/auth/verify" {
+		t.Fatalf("미확인 세션 = %d %q, want 302 /auth/verify", resp.StatusCode, resp.Header.Get(fiber.HeaderLocation))
+	}
 }

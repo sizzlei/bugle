@@ -1,38 +1,41 @@
-<div class="page-header">
-    <div>
-        <h1 class="page-header-title">Slack 봇 수정</h1>
-        <p class="page-header-subtitle">#{{.Bot.ID}} · {{if .Bot.BotName}}{{.Bot.BotName}}{{else}}봇 이름 미정{{end}}</p>
+{{/* Slack 봇 수정 — 이름 · 토큰 교체. 기존 토큰은 보여 주지 않고, 비우면 유지 */}}
+<div class="ag-page">
+
+<nav class="ag-breadcrumb" aria-label="위치">
+    <a href="/bots">Slack 봇 관리</a><span class="ag-breadcrumb__sep">/</span><span>수정</span>
+</nav>
+
+<div class="ag-page-header">
+    <div class="ag-page-header__title">
+        <h1>{{if .Bot.BotName}}{{.Bot.BotName}}{{else}}봇 이름 미정{{end}}</h1>
+        <p class="ag-text-2"><span class="ag-mono">#{{.Bot.ID}}</span> · Slack 봇</p>
     </div>
-    <div class="page-header-actions">
-        <a href="/bots" class="btn btn-secondary">목록으로</a>
+    <div class="ag-page-header__actions">
+        <a href="/bots" class="ag-btn ag-btn--ghost">목록으로</a>
     </div>
 </div>
 
-<div class="row justify-content-center">
-    <div class="col-lg-6">
-        <div class="card shadow-sm border-0">
-            <div class="card-body p-4">
-                
-                <form action="/bots/edit/{{.Bot.ID}}" method="POST" autocomplete="off">
-
-                    <div class="mb-3">
-                        <label for="bot_name" class="form-label">봇 이름 (식별용):</label>
-                        <input type="text" id="bot_name" name="bot_name" class="form-control" required value="{{if .Bot.BotName}}{{.Bot.BotName}}{{end}}">
-                    </div>
-
-                    <div class="mb-3">
-                        <label for="bot_token" class="form-label">봇 토큰:</label>
-                        <input type="password" id="bot_token" name="bot_token" class="form-control" placeholder="변경 시에만 입력 (비우면 기존 토큰 유지)" autocomplete="new-password">
-                        <p class="form-text text-muted mb-0">보안을 위해 기존 토큰은 화면에 표시하지 않습니다.</p>
-                    </div>
-
-                    <div class="d-flex justify-content-end gap-3 mt-4">
-                        <a href="/bots" class="btn btn-secondary">목록으로</a>
-                        <button type="submit" class="btn btn-primary">봇 수정</button>
-                    </div>
-                </form>
-
-            </div>
+<div class="ag-grid">
+    <section class="ag-card ag-col-6">
+        <div class="ag-card__head">
+            <div class="ag-card__heading"><span class="ag-card__icon ag-card__icon--3"><i class="ph ph-key"></i></span><h2 class="ag-card__title">봇 정보</h2></div>
         </div>
-    </div>
+        <form action="/bots/edit/{{.Bot.ID}}" method="POST" autocomplete="off" class="ag-stack">
+            <div class="ag-field">
+                <label class="ag-label" for="bot_name">봇 이름 <span class="ag-req">*</span></label>
+                <input class="ag-input" type="text" id="bot_name" name="bot_name" required value="{{if .Bot.BotName}}{{.Bot.BotName}}{{end}}">
+            </div>
+            <div class="ag-field">
+                <label class="ag-label" for="bot_token">봇 토큰</label>
+                <input class="ag-input ag-input--mono" type="password" id="bot_token" name="bot_token" placeholder="바꿀 때만 입력 (비우면 기존 토큰 유지)" autocomplete="new-password">
+                <span class="ag-hint">보안을 위해 기존 토큰은 화면에 표시하지 않습니다.</span>
+            </div>
+            <div class="ag-form-actions">
+                <a href="/bots" class="ag-btn ag-btn--ghost">취소</a>
+                <button type="submit" class="ag-btn ag-btn--primary">수정 저장</button>
+            </div>
+        </form>
+    </section>
+</div>
+
 </div>

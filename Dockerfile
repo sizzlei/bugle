@@ -15,25 +15,25 @@ COPY go.mod go.sum ./
 RUN go mod download
 
 COPY . .
-RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/harbinger .
+RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/harbinger ./cmd/harbinger
 
 # ──────────────────────────────────────────────────────────────
 # 2) 런타임 스테이지
 #    - ca-certificates: Slack API HTTPS 호출
-#    - tzdata: HARBINGER_TIMEZONE(기본 Asia/Seoul)
+#    - tzdata: 서비스 시간대 설정(server_timezone, 설정 화면) 해석용 IANA DB
 #    - 템플릿(web/views) · 정적 자원(web/public)은 파일로 읽으므로 함께 복사합니다.
 # ──────────────────────────────────────────────────────────────
 FROM ${RUNTIME_IMAGE}
 
 RUN apk add --no-cache ca-certificates tzdata && \
     adduser -D -u 10001 harbinger
-ENV TZ=Asia/Seoul \
-    HARBINGER_TIMEZONE=Asia/Seoul
+# 환경변수는 HARBINGER_CONFIG_PASSPHRASE 하나만 씁니다 — 이미지에 넣지 않고 실행 시 secret 으로 주입합니다.
 
 WORKDIR /app
 
 # 암호화 설정 파일(./data/config.enc.json) 보관 디렉터리. 볼륨으로 마운트하세요.
-RUN mkdir -p /app/data && chown -R harbinger:harbinger /app
+# 0700: 서버가 데이터 디렉터리 권한이 넓으면 기동을 거부합니다.
+RUN mkdir -p /app/data && chown -R harbinger:harbinger /app && chmod 0700 /app/data
 VOLUME ["/app/data"]
 
 COPY --from=builder /out/harbinger /app/harbinger

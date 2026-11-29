@@ -27,10 +27,28 @@ jobs:
       - name: test
         run: GOWORK=off go test ./...
 
+  security:
+    # 알려진 취약점(govulncheck)이 있으면 실패합니다. gosec 결과는 로그로 확인합니다.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: govulncheck
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+          GOWORK=off govulncheck ./...
+      - name: gosec
+        run: |
+          go install github.com/securego/gosec/v2/cmd/gosec@latest
+          # G104(에러 무시) 등 기존 코드 스타일 항목은 제외하고 High 이상만 실패로 봅니다.
+          GOWORK=off gosec -severity high -confidence medium -exclude-dir=dev ./...
+
   image:
     # main 푸시·태그 푸시·수동 실행 때만 이미지를 만듭니다(PR 은 테스트만).
     if: github.event_name != 'pull_request'
-    needs: test
+    needs: [test, security]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

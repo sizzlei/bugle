@@ -11,7 +11,7 @@ data/
 go.work
 go.work.sum
 
-harbinger
+/harbinger
 *.exe
 *.test
 *.out
@@ -26,3 +26,6 @@ README.md
 LICENSE
 dev/
 docker-compose*.yml
+
+# 패스프레이즈 env 파일(0600) — 레포 · 이미지에 넣지 않습니다
+secrets/

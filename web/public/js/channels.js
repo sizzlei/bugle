@@ -1,113 +1,51 @@
-// web/public/js/channels.js
+// web/public/js/channels.js — 채널 관리 화면: 표 검색 · 수정 모달 채우기
+// 모달 여닫기는 argus.js(data-ag-open / data-ag-close)가 한다. 여기서는 열리기 직전에 폼을 채운다.
 
-// ----------------------------------------------------
-// Helper function to handle search logic
-// ----------------------------------------------------
+// 표 검색 — textClass 요소(없으면 두 번째 칸)의 글자로 행을 거른다.
 function setupTableSearch(inputId, tableBodyId, textClass) {
     const searchInput = document.getElementById(inputId);
     const tableBody = document.getElementById(tableBodyId);
+    if (!searchInput || !tableBody) return;
 
-    if (!searchInput || !tableBody) {
-        // console.warn(`Search setup failed: Input (${inputId}) or Table (${tableBodyId}) not found.`);
-        return;
-    }
-
-    searchInput.addEventListener('keyup', function() {
-        const searchTerm = this.value.toLowerCase(); // 1. 검색어(소문자)
-        
-        // tableBody 내부의 모든 <tr> 요소를 가져옵니다.
-        const rows = tableBody.getElementsByTagName('tr'); 
-
-        for (let i = 0; i < rows.length; i++) {
-            const row = rows[i];
-            let textElement = row.querySelector(textClass);
-            
-            if (!textElement) {
-                const tds = row.getElementsByTagName('td');
-                if (tds.length > 1) {
-                    textElement = tds[1];
-                }
-            }
-            
-            if (textElement) {
-                const textContent = (textElement.textContent || textElement.innerText).toLowerCase();
-                
-                if (textContent.indexOf(searchTerm) > -1) {
-                    row.style.display = ""; // 포함되면 <tr>을 보여줍니다.
-                } else {
-                    row.style.display = "none"; // 포함되지 않으면 <tr>을 숨깁니다.
-                }
-            }
-        }
+    searchInput.addEventListener('input', function () {
+        const term = this.value.toLowerCase();
+        Array.prototype.forEach.call(tableBody.rows, function (row) {
+            let el = row.querySelector(textClass);
+            if (!el && row.cells.length > 1) el = row.cells[1];
+            if (!el) return;
+            row.hidden = (el.textContent || '').toLowerCase().indexOf(term) === -1;
+        });
     });
 }
 
-// ----------------------------------------------------
-// (신규) Helper function to setup Edit Modals
-// ----------------------------------------------------
-function setupEditModal(modalId, formId, actionUrlPrefix, idAttribute, inputMap) {
-    const editModal = document.getElementById(modalId);
-    if (!editModal) return;
-
-    // 모달이 열리기 *직전*에 발생하는 이벤트를 감지합니다.
-    editModal.addEventListener('show.bs.modal', function (event) {
-        // 1. 이벤트를 일으킨 '수정' 버튼을 찾습니다.
-        const button = event.relatedTarget;
-
-        // 2. 버튼의 'data-*' 속성에서 값(ID)을 추출합니다.
-        const id = button.getAttribute(idAttribute); // 예: 'data-group-id'
-
-        // 3. 모달 내부의 폼(Form)을 찾습니다.
-        const form = editModal.querySelector(formId);
-        
-        // 4. 폼의 'action' URL을 동적으로 설정합니다.
-        // (예: /channels/groups/edit/5)
-        form.action = `${actionUrlPrefix}${id}`;
-        
-        // 5. 폼 내부의 입력(input) 필드에 값을 채워넣습니다.
-        for (const inputId in inputMap) {
-            const dataKey = inputMap[inputId]; // 예: 'data-group-name'
-            const value = button.getAttribute(dataKey);
-            const inputField = editModal.querySelector(inputId); // 예: '#edit_group_name_modal'
-            if (inputField) {
-                inputField.value = value;
-            }
+// 수정 모달 — [data-ag-open=modalId] 버튼의 data-* 값으로 폼 action · 입력값을 채운다.
+// argus.js 의 document 클릭 리스너보다 먼저 돌도록 캡처 단계에 건다.
+function setupEditModal(modalId, formSelector, actionUrlPrefix, idAttribute, inputMap) {
+    const modal = document.getElementById(modalId);
+    if (!modal) return;
+    document.addEventListener('click', function (e) {
+        const button = e.target.closest('[data-ag-open="' + modalId + '"]');
+        if (!button) return;
+        const form = modal.querySelector(formSelector) || (modal.matches(formSelector) ? modal : null);
+        const id = button.getAttribute(idAttribute);
+        if (form) form.action = actionUrlPrefix + id;
+        for (const sel in inputMap) {
+            const input = modal.querySelector(sel);
+            if (input) input.value = button.getAttribute(inputMap[sel]) || '';
         }
-    });
+    }, true);
 }
 
-
-// ----------------------------------------------------
-// Initialization (DOM이 준비된 후 실행)
-// ----------------------------------------------------
-document.addEventListener('DOMContentLoaded', (event) => {
-    // 1. 채널 그룹 검색 초기화 (좌측)
+document.addEventListener('DOMContentLoaded', function () {
     setupTableSearch('groupSearchInput', 'groupMappingTableBody', '.group-name');
-
-    // 2. 상세 채널 검색 초기화 (우측)
     setupTableSearch('channelSearchInput', 'channelMappingTableBody', '.channel-name');
 
-    // 3. (신규) '채널 그룹 수정' 모달 초기화
-    setupEditModal(
-        'editGroupModal',                   // 모달 ID
-        '#groupEditForm',                   // 폼 ID
-        '/channels/groups/edit/',           // 폼 Action URL (Prefix)
-        'data-group-id',                    // ID를 가져올 data 속성
-        {                                   // (Input ID : data 속성) 맵
-            '#edit_group_name_modal': 'data-group-name',
-            '#edit_group_desc_modal': 'data-group-desc'
-        }
-    );
-
-    // 4. (신규) '상세 채널 수정' 모달 초기화
-    setupEditModal(
-        'editDetailModal',                  // 모달 ID
-        '#detailEditForm',                  // 폼 ID
-        '/channels/details/edit/',          // 폼 Action URL (Prefix)
-        'data-detail-id',                   // ID를 가져올 data 속성
-        {                                   // (Input ID : data 속성) 맵
-            '#edit_detail_name_modal': 'data-detail-name',
-            '#edit_detail_id_modal': 'data-detail-slackid'
-        }
-    );
+    setupEditModal('editGroupModal', '#groupEditForm', '/channels/groups/edit/', 'data-group-id', {
+        '#edit_group_name_modal': 'data-group-name',
+        '#edit_group_desc_modal': 'data-group-desc'
+    });
+    setupEditModal('editDetailModal', '#detailEditForm', '/channels/details/edit/', 'data-detail-id', {
+        '#edit_detail_name_modal': 'data-detail-name',
+        '#edit_detail_id_modal': 'data-detail-slackid'
+    });
 });

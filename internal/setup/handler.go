@@ -1,23 +1,31 @@
 package setup
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
+	"image/png"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/go-sql-driver/mysql"
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
+	"github.com/pquerna/otp"
+	"github.com/pquerna/otp/totp"
 
+	"harbinger/internal/audit"
 	"harbinger/internal/bootstrap"
 	"harbinger/internal/config"
 	"harbinger/internal/secret"
+	"harbinger/internal/settings"
 	"harbinger/migrations"
 )
 
@@ -27,11 +35,36 @@ type Handler struct {
 	expectedToken  string
 	viewsDir       string
 
-	// finalized 는 finalize 가 성공한 시점을 호출자에게 알리는 채널입니다.
-	// 호출자는 채널이 닫히면 graceful shutdown 합니다. 재시작은 외부 supervisor
-	// (Docker / Kubernetes / systemd) 또는 운영자가 담당합니다.
+	// finalized 는 설치(관리자 OTP 등록까지)가 끝난 시점을 호출자에게 알리는 채널입니다.
+	// 호출자는 Setup 앱을 내리고 Result() 의 설정 · 패스프레이즈로 같은 프로세스에서 정상 모드를 시작합니다.
 	finalized chan struct{}
+
+	mu      sync.Mutex
+	pending *pendingSetup // 1단계(finalize) 완료 · 관리자 OTP 확인 대기
+	result  *Result
 }
+
+// Result 는 설치가 끝난 뒤 정상 모드로 이어가는 데 필요한 값입니다(재시작 없이 전환).
+type Result struct {
+	Config     *config.Config
+	Passphrase string
+}
+
+// pendingSetup 은 DB 준비 · 관리자 등록을 마치고 관리자 OTP 확인을 기다리는 상태입니다.
+// 설치 계정은 담지 않습니다(finalize 요청이 끝날 때 지움).
+type pendingSetup struct {
+	payload   setupPayload
+	adminID   uint64
+	otpSecret string
+	expires   time.Time
+	attempts  int
+}
+
+// pendingTTL 은 관리자 OTP 확인 대기 시간입니다. 넘으면 1단계부터 다시 합니다(멱등).
+const pendingTTL = 15 * time.Minute
+
+// maxOTPAttempts 는 설치 화면 OTP 코드 입력 허용 횟수입니다.
+const maxOTPAttempts = 10
 
 // NewHandler 는 Setup 핸들러를 생성합니다. viewsDir 은 setup.html 이 있는 디렉터리입니다(기본 ./web/views).
 func NewHandler(configFilePath, expectedToken, viewsDir string) *Handler {
@@ -46,6 +79,13 @@ func NewHandler(configFilePath, expectedToken, viewsDir string) *Handler {
 // FinalizedChannel 은 Setup 이 완료되어 호출자가 graceful shutdown 해야 할 때 닫히는 채널을 반환합니다.
 func (handler *Handler) FinalizedChannel() <-chan struct{} { return handler.finalized }
 
+// Result 는 설치 결과(설정 · 패스프레이즈)를 돌려줍니다. 완료 전에는 nil 입니다.
+func (handler *Handler) Result() *Result {
+	handler.mu.Lock()
+	defer handler.mu.Unlock()
+	return handler.result
+}
+
 // Register 는 Fiber 앱에 Setup 라우트를 등록합니다.
 //
 // Setup 모드에서는 정상 라우트(인증/세션/도메인)를 등록하지 않고
@@ -58,6 +98,7 @@ func (handler *Handler) Register(app *fiber.App, publicDir string) {
 	guarded.Get("/", handler.renderSetupPage)
 	guarded.Post("/api/test-db", handler.testDatabaseConnection)
 	guarded.Post("/api/finalize", handler.finalizeSetup)
+	guarded.Post("/api/otp", handler.confirmAdminOTP)
 
 	// 그 외 모든 경로 → Setup 안내 (라우트 누수 방지)
 	app.Use(func(ctx *fiber.Ctx) error {
@@ -115,7 +156,10 @@ func jsonError(ctx *fiber.Ctx, status int, message string) error {
 //     스키마와 서비스 계정이 이미 있으면 비워도 됩니다(그때 DDL 이 필요하면 서비스 계정으로 시도).
 //
 // ConfigPassphrase 는 설정 파일 · 마스터 키 보호 패스프레이즈입니다.
-// HARBINGER_CONFIG_PASSPHRASE 가 설정된 환경에서는 비워도 되며 env 로 폴백합니다. 응답으로 노출하지 않습니다.
+// 환경변수 HARBINGER_CONFIG_PASSPHRASE 가 있으면 비워도 되며 그 값을 씁니다. 응답으로 노출하지 않습니다.
+//
+// Timezone · CookieSecure · SlackVerify 는 설정 화면 항목의 초기값이고(system_settings 저장),
+// DBTLS 는 메타DB 연결 TLS 모드로 설정 파일에 저장합니다.
 type setupPayload struct {
 	Endpoint string `json:"endpoint"`
 	Port     int    `json:"port"`
@@ -138,6 +182,17 @@ type setupPayload struct {
 	BootstrapAdminOrganization string `json:"bootstrap_admin_organization"`
 
 	ConfigPassphrase string `json:"config_passphrase"`
+
+	// 설정 초기값
+	Timezone     string `json:"timezone"`      // 서비스 시간대 (기본 Asia/Seoul)
+	CookieSecure bool   `json:"cookie_secure"` // HTTPS 로 서비스(쿠키 Secure · HSTS)
+	SlackVerify  *bool  `json:"slack_verify"`  // Slack 본인 확인 (기본 켬)
+	DBTLS        string `json:"db_tls"`        // 메타DB TLS: "" | preferred | skip-verify | true
+}
+
+// slackVerify 는 Slack 본인 확인 초기값(미입력 = 켬)입니다.
+func (payload *setupPayload) slackVerify() bool {
+	return payload.SlackVerify == nil || *payload.SlackVerify
 }
 
 // 계정 · DB 이름을 SQL 문 안에 식별자로 넣기 전에 검사합니다(따옴표 탈출 방지).
@@ -163,6 +218,11 @@ func (payload *setupPayload) normalize() {
 	payload.BootstrapAdminName = strings.TrimSpace(payload.BootstrapAdminName)
 	payload.BootstrapAdminEmail = strings.TrimSpace(payload.BootstrapAdminEmail)
 	payload.BootstrapAdminOrganization = strings.TrimSpace(payload.BootstrapAdminOrganization)
+	payload.Timezone = strings.TrimSpace(payload.Timezone)
+	if payload.Timezone == "" {
+		payload.Timezone = "Asia/Seoul"
+	}
+	payload.DBTLS = strings.TrimSpace(payload.DBTLS)
 }
 
 // validateConnection 은 연결 테스트 · finalize 공통 입력(접속 정보 · 계정)을 검사합니다.
@@ -179,6 +239,9 @@ func (payload *setupPayload) validateConnection() error {
 	}
 	if !identPattern.MatchString(payload.Database) {
 		return errors.New("Database 이름은 영문 · 숫자 · _ · $ 만 쓸 수 있습니다")
+	}
+	if !config.ValidTLSMode(payload.DBTLS) {
+		return errors.New("메타DB TLS 값은 사용 안 함 · preferred · skip-verify · true 중 하나여야 합니다")
 	}
 	if payload.InstallUser != "" && payload.InstallPassword == "" {
 		return errors.New("설치 계정 비밀번호가 필요합니다")
@@ -208,9 +271,12 @@ func (payload *setupPayload) validateFinalize() error {
 	if len(payload.BootstrapAdminName) > 100 || len(payload.BootstrapAdminOrganization) > 50 {
 		return errors.New("관리자 이름은 100자, 조직은 50자 이하로 입력하세요")
 	}
+	if _, err := settings.Normalize("server_timezone", payload.Timezone); err != nil {
+		return fmt.Errorf("서비스 시간대: %v", err)
+	}
 	passphrase := payload.passphrase()
 	if passphrase == "" {
-		return errors.New("설정 파일 보호 패스프레이즈가 필요합니다. '패스프레이즈' 를 입력하거나 HARBINGER_CONFIG_PASSPHRASE 환경 변수를 설정하세요")
+		return errors.New("설정 파일 보호 패스프레이즈가 필요합니다")
 	}
 	if len(passphrase) < minPassphraseLength {
 		return fmt.Errorf("패스프레이즈는 %d자 이상이어야 합니다", minPassphraseLength)
@@ -223,7 +289,7 @@ func (payload *setupPayload) passphrase() string {
 	if payload.ConfigPassphrase != "" {
 		return payload.ConfigPassphrase
 	}
-	return os.Getenv(config.PassphraseEnv)
+	return config.Passphrase()
 }
 
 // clearInstallCredentials 는 설치 계정 정보를 메모리에서 지웁니다.
@@ -337,7 +403,7 @@ func openInstallDatabase(payload setupPayload, createDB bool) (*sqlx.DB, func(),
 	if err == nil || !createDB || payload.InstallUser == "" || !isUnknownDatabase(err) {
 		return database, closeDatabase, err
 	}
-	server, closeServer, err := openDatabase(user, password, setupPayload{Endpoint: payload.Endpoint, Port: payload.Port}, true)
+	server, closeServer, err := openDatabase(user, password, setupPayload{Endpoint: payload.Endpoint, Port: payload.Port, DBTLS: payload.DBTLS}, true)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -369,6 +435,7 @@ func openDatabase(user, password string, payload setupPayload, install bool) (*s
 	cfg.DBName = payload.Database
 	cfg.ParseTime = true
 	cfg.Timeout = 3 * time.Second
+	cfg.TLSConfig = payload.DBTLS // "" 이면 TLS 미사용
 	if install {
 		cfg.MultiStatements = true
 		cfg.InterpolateParams = true
@@ -388,20 +455,19 @@ func openDatabase(user, password string, payload setupPayload, install bool) (*s
 	return database, func() { _ = database.Close() }, nil
 }
 
-// finalizeSetup 은 설치를 마무리합니다.
+// finalizeSetup 은 설치 1단계입니다 — DB 를 준비하고 초기 관리자를 등록한 뒤 관리자 OTP QR 을 돌려줍니다.
 //
 // 흐름:
 //  1. 입력값 검증
 //  2. 설치 계정(없으면 서비스 계정)으로 DB 상태 분류 — foreign 은 거부
-//  3. empty 면 내장 스키마(migrations/0001_init.sql) 생성, populated 인데 system_settings 가 없으면 보충
-//  4. (선택) 서비스 계정 생성 + DML 권한 부여
-//  5. 서비스 계정으로 접속 · 스키마 사용 가능 확인
-//  6. 기존 마스터 키가 있으면 이번 패스프레이즈로 풀리는지 확인(다른 패스프레이즈 설치 금지)
-//  7. 초기 관리자 등록(서비스 계정)
-//  8. 설정 파일 작성(서비스 계정만 암호화 저장 — 설치 계정은 저장하지 않음)
-//  9. finalized 채널을 닫아 호출자가 graceful shutdown 하게 합니다.
+//  3. empty 면 내장 스키마 생성(이전 Harbinger DB 는 없는 테이블만 보충 — 컬럼이 다르면 5 에서 거부)
+//  4. (선택) 서비스 계정 생성 + DML 권한 부여 — 여기까지만 설치 계정을 쓰고 지웁니다
+//  5. 서비스 계정으로 접속 · 기존 마스터 키가 이번 패스프레이즈로 풀리는지 확인(다른 패스프레이즈 설치 금지)
+//  6. 마스터 키 준비(없으면 생성 · 패스프레이즈로 감싸 저장)
+//  7. 초기 관리자 등록 · 설정 초기값 저장
+//  8. 관리자 TOTP 비밀키를 만들어 QR 을 돌려줌 → 2단계 confirmAdminOTP
 //
-// 마스터 키 자체는 정상 부팅 때 bootstrap.InitCrypto 가 만들어 저장합니다.
+// 같은 입력으로 다시 호출해도 됩니다(멱등) — 브라우저를 새로 고쳐 처음부터 해도 안전합니다.
 func (handler *Handler) finalizeSetup(ctx *fiber.Ctx) error {
 	var payload setupPayload
 	if err := ctx.BodyParser(&payload); err != nil {
@@ -415,21 +481,119 @@ func (handler *Handler) finalizeSetup(ctx *fiber.Ctx) error {
 
 	// ── 2~4) 설치 계정 작업: 스키마 생성 · 서비스 계정 준비 ──
 	schemaCreated, failure := installSchemaAndAccount(payload)
+	payload.clearInstallCredentials()
 	if failure != nil {
 		return jsonError(ctx, failure.status, failure.message)
 	}
 
-	// ── 5~6) 서비스 계정 확인 · 마스터 키 패스프레이즈 확인 ──
+	// ── 5) 서비스 계정 확인 · 마스터 키 패스프레이즈 확인 ──
 	if failure := verifyServiceAccount(payload); failure != nil {
 		return jsonError(ctx, failure.status, failure.message)
 	}
 
-	// ── 7) 초기 관리자 (서비스 계정) ──
-	if err := applyBootstrapAdmin(payload); err != nil {
-		return jsonError(ctx, fiber.StatusInternalServerError, fmt.Sprintf("초기 관리자 등록 실패: %v", err))
+	database, closeDatabase, err := openServiceDatabase(payload)
+	if err != nil {
+		return jsonError(ctx, fiber.StatusBadRequest, fmt.Sprintf("서비스 계정 DB 연결 실패: %v", err))
+	}
+	defer closeDatabase()
+
+	if err := bootstrap.CheckSchema(database); err != nil {
+		return jsonError(ctx, fiber.StatusUnprocessableEntity, err.Error())
 	}
 
-	// ── 8) 설정 파일: 서비스 계정만 저장 ──
+	// ── 6) 마스터 키 ──
+	if err := bootstrap.InitCrypto(database, payload.passphrase()); err != nil {
+		return jsonError(ctx, fiber.StatusInternalServerError, fmt.Sprintf("암호화 초기화 실패: %v", err))
+	}
+
+	// ── 7) 초기 관리자 · 설정 초기값 ──
+	adminID, err := applyBootstrapAdmin(database, payload)
+	if err != nil {
+		return jsonError(ctx, fiber.StatusInternalServerError, fmt.Sprintf("초기 관리자 등록 실패: %v", err))
+	}
+	if err := saveInitialSettings(database, payload, adminID); err != nil {
+		return jsonError(ctx, fiber.StatusInternalServerError, fmt.Sprintf("설정 초기값 저장 실패: %v", err))
+	}
+
+	// ── 8) 관리자 OTP ──
+	key, err := totp.Generate(totp.GenerateOpts{Issuer: "Harbinger", AccountName: payload.BootstrapAdminEmail})
+	if err != nil {
+		return jsonError(ctx, fiber.StatusInternalServerError, "OTP 비밀키 생성 실패")
+	}
+	qr, err := qrImage(key)
+	if err != nil {
+		return jsonError(ctx, fiber.StatusInternalServerError, "OTP QR 생성 실패")
+	}
+
+	handler.mu.Lock()
+	handler.pending = &pendingSetup{
+		payload:   payload,
+		adminID:   adminID,
+		otpSecret: key.Secret(),
+		expires:   time.Now().Add(pendingTTL),
+	}
+	handler.mu.Unlock()
+
+	message := "DB 준비와 초기 관리자 등록을 마쳤습니다. 설치 계정 정보는 저장하지 않았습니다. 인증 앱으로 QR 을 등록하고 6자리 코드를 입력하세요."
+	if schemaCreated {
+		message = "Harbinger 스키마를 생성했습니다. " + message
+	}
+	return ctx.JSON(fiber.Map{
+		"ok":             true,
+		"step":           "otp",
+		"schema_created": schemaCreated,
+		"admin_email":    payload.BootstrapAdminEmail,
+		"qr_image":       qr,
+		"otp_secret":     key.Secret(), // 앱에 직접 입력용 — 이 요청에만 보여 줍니다
+		"message":        message,
+	})
+}
+
+// confirmAdminOTP 는 설치 2단계입니다 — 관리자 OTP 코드를 확인해 등록하고 설정 파일을 써서 설치를 끝냅니다.
+// 끝나면 finalized 채널을 닫아 호출자가 재시작 없이 정상 모드로 넘어가게 합니다.
+func (handler *Handler) confirmAdminOTP(ctx *fiber.Ctx) error {
+	var body struct {
+		Code string `json:"code"`
+	}
+	if err := ctx.BodyParser(&body); err != nil {
+		return jsonError(ctx, fiber.StatusBadRequest, "요청 본문 파싱 실패")
+	}
+
+	handler.mu.Lock()
+	defer handler.mu.Unlock()
+	if handler.result != nil {
+		return jsonError(ctx, fiber.StatusConflict, "이미 설치가 끝났습니다.")
+	}
+	pending := handler.pending
+	if pending == nil || time.Now().After(pending.expires) {
+		handler.pending = nil
+		return jsonError(ctx, fiber.StatusConflict, "OTP 확인 대기 시간이 지났습니다. 이전 단계에서 [설치]를 다시 누르세요.")
+	}
+	if !validateTOTP(strings.TrimSpace(body.Code), pending.otpSecret) {
+		pending.attempts++
+		if pending.attempts >= maxOTPAttempts {
+			handler.pending = nil
+			return jsonError(ctx, fiber.StatusConflict, "OTP 코드를 여러 번 잘못 입력했습니다. 이전 단계에서 [설치]를 다시 누르세요.")
+		}
+		return jsonError(ctx, fiber.StatusBadRequest, "OTP 코드가 올바르지 않습니다. 인증 앱의 현재 코드를 입력하세요.")
+	}
+
+	payload := pending.payload
+	database, closeDatabase, err := openServiceDatabase(payload)
+	if err != nil {
+		return jsonError(ctx, fiber.StatusBadRequest, fmt.Sprintf("서비스 계정 DB 연결 실패: %v", err))
+	}
+	defer closeDatabase()
+
+	sealed, err := secret.Seal(pending.otpSecret)
+	if err != nil {
+		return jsonError(ctx, fiber.StatusInternalServerError, "OTP 비밀키 암호화 실패")
+	}
+	if _, err := database.Exec(`UPDATE users SET otp_code = ?, login_fail_count = 0, locked_yn = 0, updated_by = ?, updated_at = NOW() WHERE id = ?`,
+		sealed, pending.adminID, pending.adminID); err != nil {
+		return jsonError(ctx, fiber.StatusInternalServerError, fmt.Sprintf("관리자 OTP 저장 실패: %v", err))
+	}
+
 	configuration := &config.Config{
 		SchemaVersion:    config.CurrentSchemaVersion,
 		InstanceID:       uuid.NewString(),
@@ -441,6 +605,7 @@ func (handler *Handler) finalizeSetup(ctx *fiber.Ctx) error {
 			User:     payload.User,
 			Password: payload.Password,
 			Database: payload.Database,
+			TLS:      payload.DBTLS,
 		},
 		EncryptionProvider:  "local",
 		BootstrapAdminEmail: payload.BootstrapAdminEmail,
@@ -448,25 +613,87 @@ func (handler *Handler) finalizeSetup(ctx *fiber.Ctx) error {
 	if err := configuration.Validate(); err != nil {
 		return jsonError(ctx, fiber.StatusBadRequest, err.Error())
 	}
-	if err := config.WriteToFileWith(handler.configFilePath, configuration, payload.ConfigPassphrase); err != nil {
+	if err := config.WriteToFileWith(handler.configFilePath, configuration, payload.passphrase()); err != nil {
 		return jsonError(ctx, fiber.StatusInternalServerError, fmt.Sprintf("설정 파일 작성 실패: %v", err))
 	}
 
-	// 토큰 메모리 zeroize. 호출자는 finalized 채널이 닫힌 즉시 graceful shutdown.
+	auditStore := audit.NewStore(database)
+	auditStore.Record(audit.Event{
+		Action: audit.ActionOTPEnroll, TargetType: "USER", TargetID: fmt.Sprint(pending.adminID), ActorID: pending.adminID,
+		ActorEmail: payload.BootstrapAdminEmail, IP: ctx.IP(), Detail: "설치 위저드 — 초기 관리자",
+	})
+	auditStore.Record(audit.Event{
+		Action: audit.ActionSetupComplete, TargetType: "SYSTEM", ActorID: pending.adminID,
+		ActorEmail: payload.BootstrapAdminEmail, IP: ctx.IP(),
+		Detail: fmt.Sprintf("db=%s@%s:%d tls=%s", payload.Database, payload.Endpoint, payload.Port, tlsLabel(payload.DBTLS)),
+	})
+
+	// 토큰 메모리 zeroize. 호출자는 finalized 채널이 닫히면 Setup 앱을 내리고 정상 모드로 이어갑니다.
+	handler.result = &Result{Config: configuration, Passphrase: payload.passphrase()}
+	handler.pending = nil
 	handler.expectedToken = ""
 	close(handler.finalized)
 
-	message := "Setup 이 완료되었습니다. 설치 계정 정보는 저장하지 않았습니다. 서버 프로세스가 종료됩니다 — " +
-		"HARBINGER_CONFIG_PASSPHRASE 를 설정한 채로 다시 실행하세요(컨테이너 · 서비스 매니저 환경은 자동 재시작)."
-	if schemaCreated {
-		message = "Harbinger 스키마를 생성했습니다. " + message
-	}
 	return ctx.JSON(fiber.Map{
-		"ok":             true,
-		"schema_created": schemaCreated,
-		"admin_email":    payload.BootstrapAdminEmail,
-		"message":        message,
+		"ok":          true,
+		"admin_email": payload.BootstrapAdminEmail,
+		"login_url":   "/auth/login",
+		"message":     "설치가 끝났습니다. 잠시 후 서비스가 시작되면 로그인 화면으로 이동합니다 — 관리자 이메일과 방금 등록한 OTP 로 로그인하세요.",
 	})
+}
+
+func tlsLabel(mode string) string {
+	if mode == "" {
+		return "off"
+	}
+	return mode
+}
+
+// validateTOTP 는 6자리 TOTP 코드를 ±30초 오차로 검증합니다(auth.Service.ValidateOTP 와 같은 기준).
+func validateTOTP(code, secretKey string) bool {
+	ok, err := totp.ValidateCustom(code, secretKey, time.Now(), totp.ValidateOpts{
+		Period: 30, Skew: 1, Digits: otp.DigitsSix, Algorithm: otp.AlgorithmSHA1,
+	})
+	return err == nil && ok
+}
+
+// qrImage 는 TOTP 키를 base64 PNG 로 만듭니다.
+func qrImage(key *otp.Key) (string, error) {
+	img, err := key.Image(200, 200)
+	if err != nil {
+		return "", err
+	}
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		return "", err
+	}
+	return base64.StdEncoding.EncodeToString(buf.Bytes()), nil
+}
+
+// saveInitialSettings 는 설치 위저드에서 받은 설정 초기값을 system_settings 에 저장합니다.
+func saveInitialSettings(database *sqlx.DB, payload setupPayload, adminID uint64) error {
+	values := map[string]string{
+		"server_timezone": payload.Timezone,
+		"cookie_secure":   boolString(payload.CookieSecure),
+		"slack_verify":    boolString(payload.slackVerify()),
+	}
+	for key, raw := range values {
+		value, err := settings.Normalize(key, raw)
+		if err != nil {
+			return fmt.Errorf("%s: %w", key, err)
+		}
+		if err := settings.Upsert(database, key, value, adminID); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func boolString(v bool) string {
+	if v {
+		return "true"
+	}
+	return "false"
 }
 
 // setupFailure 는 finalize 단계 실패(HTTP 상태 + 사용자 메시지)입니다.
@@ -567,13 +794,7 @@ func verifyServiceAccount(payload setupPayload) *setupFailure {
 //     첫 로그인 때 OTP 등록 화면으로 들어갑니다.
 //
 // users.email 에 UNIQUE 키가 없어(원본 DDL) ON DUPLICATE KEY 대신 조회 후 분기합니다.
-func applyBootstrapAdmin(payload setupPayload) error {
-	database, closeDatabase, err := openServiceDatabase(payload)
-	if err != nil {
-		return fmt.Errorf("DB 연결 실패: %w", err)
-	}
-	defer closeDatabase()
-
+func applyBootstrapAdmin(database *sqlx.DB, payload setupPayload) (uint64, error) {
 	execCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
@@ -593,15 +814,19 @@ func applyBootstrapAdmin(payload setupPayload) error {
 	var ids []uint64
 	if err := database.SelectContext(execCtx, &ids,
 		"SELECT id FROM users WHERE email = ? AND delete_yn = 0 ORDER BY id", email); err != nil {
-		return fmt.Errorf("관리자 조회 실패: %w", err)
+		return 0, fmt.Errorf("관리자 조회 실패: %w", err)
 	}
 	if len(ids) > 0 {
 		_, err := database.ExecContext(execCtx,
-			"UPDATE users SET privileges_type = 'ADMIN', verify_yn = 1, use_yn = 1 WHERE id = ?", ids[0])
-		return err
+			"UPDATE users SET privileges_type = 'ADMIN', verify_yn = 1, use_yn = 1, locked_yn = 0, login_fail_count = 0 WHERE id = ?", ids[0])
+		return ids[0], err
 	}
-	_, err = database.ExecContext(execCtx,
+	res, err := database.ExecContext(execCtx,
 		`INSERT INTO users (user_name, email, organization, privileges_type, verify_yn, use_yn, delete_yn)
 		 VALUES (?, ?, ?, 'ADMIN', 1, 1, 0)`, name, email, organization)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	id, err := res.LastInsertId()
+	return uint64(id), err
 }

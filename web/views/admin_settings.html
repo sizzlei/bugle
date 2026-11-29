@@ -1,0 +1,72 @@
+{{/* 설정 — 운영 설정값(DB 저장) + 메타DB TLS(설정 파일). 재기동 표시 항목은 서버를 다시 시작해야 적용 */}}
+<div class="ag-page">
+
+<div class="ag-page-header">
+    <div class="ag-page-header__title">
+        <h1>설정</h1>
+        <p class="ag-text-2">운영 설정값을 바꿉니다. <span class="ag-badge ag-badge--sm ag-badge--warn">재기동</span> 항목은 서버를 다시 시작해야 적용되고, 나머지는 저장 즉시 적용됩니다.</p>
+    </div>
+</div>
+
+<form action="/admin/settings" method="POST" class="ag-stack">
+    {{if .CsrfToken}}<input type="hidden" name="_csrf" value="{{.CsrfToken}}">{{end}}
+    <section class="ag-card ag-card--flush">
+        <div class="ag-card__head">
+            <div class="ag-card__heading"><span class="ag-card__icon ag-card__icon--info"><i class="ph ph-sliders-horizontal"></i></span><h2 class="ag-card__title">운영 설정</h2></div>
+        </div>
+        <div class="ag-table-wrap">
+            <table class="ag-table">
+                <thead>
+                    <tr>
+                        <th>항목</th>
+                        <th>값</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{range .Items}}
+                    <tr>
+                        <td>
+                            <div class="ag-cluster">
+                                <label for="set_{{.Key}}" class="ag-fw-500">{{.Label}}</label>
+                                {{if .PendingBoot}}<span class="ag-badge ag-badge--sm ag-badge--crit" title="기동 시 값: {{.BootValue}}">재기동 대기</span>{{else if .Restart}}<span class="ag-badge ag-badge--sm ag-badge--warn">재기동</span>{{end}}
+                            </div>
+                            <div class="ag-text-xs ag-text-3">{{.Desc}}</div>
+                        </td>
+                        <td>
+                            {{if eq (print .Kind) "bool"}}
+                            <label class="ag-switch"><input type="checkbox" role="switch" id="set_{{.Key}}" name="{{.Key}}" value="true" {{if eq .Value "true"}}checked{{end}}>사용</label>
+                            {{else if eq (print .Kind) "int"}}
+                            <input type="number" class="ag-input ag-input--sm" id="set_{{.Key}}" name="{{.Key}}" value="{{.Value}}">
+                            {{else}}
+                            <input type="text" class="ag-input ag-input--sm" id="set_{{.Key}}" name="{{.Key}}" value="{{.Value}}" placeholder="{{.Default}}">
+                            {{end}}
+                        </td>
+                    </tr>
+                    {{end}}
+                    <tr>
+                        <td>
+                            <div class="ag-cluster">
+                                <label for="set_db_tls" class="ag-fw-500">메타DB TLS</label>
+                                {{if .TLSPending}}<span class="ag-badge ag-badge--sm ag-badge--crit">재기동 대기</span>{{else}}<span class="ag-badge ag-badge--sm ag-badge--warn">재기동</span>{{end}}
+                            </div>
+                            <div class="ag-text-xs ag-text-3">메타DB 연결 암호화. DB 에 접속하기 전에 필요해 설정 파일에 저장합니다. true 는 서버 인증서가 시스템 CA 로 검증돼야 합니다.</div>
+                        </td>
+                        <td>
+                            <select class="ag-select ag-select--sm" id="set_db_tls" name="db_tls">
+                                {{range .TLSModes}}
+                                <option value="{{.Value}}" {{if eq .Value $.TLS}}selected{{end}}>{{.Label}}</option>
+                                {{end}}
+                            </select>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="ag-card__foot">
+            <span class="ag-text-xs ag-text-3">설정 파일 패스프레이즈는 환경변수 <code>HARBINGER_CONFIG_PASSPHRASE</code> 로만 받습니다(화면에서 바꾸지 않음). Slack 봇 토큰은 [Slack 봇 관리]에서 바꿉니다.</span>
+            <button type="submit" class="ag-btn ag-btn--primary"><i class="ph ph-floppy-disk"></i>저장</button>
+        </div>
+    </section>
+</form>
+
+</div>

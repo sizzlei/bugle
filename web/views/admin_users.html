@@ -14,227 +14,209 @@
 {{$verifiedActive := eq .ActiveTab "verified"}}
 {{$csrf := .CsrfToken}}
 
-<div class="page-header">
-    <div>
-        <h1 class="page-header-title">사용자 관리</h1>
-        <p class="page-header-subtitle">사용자 승인, 권한(ADMIN/USERS) 변경, 계정 비활성화 및 삭제를 처리합니다.</p>
+<div class="ag-page">
+
+<div class="ag-page-header">
+    <div class="ag-page-header__title">
+        <h1>사용자 관리</h1>
+        <p class="ag-text-2">가입 승인, 권한(ADMIN · USERS) 변경, OTP 등록 코드 발급, 계정 비활성화 · 삭제를 처리합니다.</p>
     </div>
 </div>
 
-<div class="kpi-strip">
-    <div class="kpi">
-        <div class="kpi-label">승인 대기</div>
-        <div class="kpi-value">{{len .PendingUsers}}</div>
-        <div class="kpi-foot"><span class="badge badge-soft-danger">처리 필요</span></div>
+<div class="ag-grid">
+    <div class="ag-card ag-card--sm ag-stat-card ag-col-6">
+        <div class="ag-stat-card__head"><span class="ag-stat-card__icon{{if gt (len .PendingUsers) 0}} ag-stat-card__icon--warn{{end}}"><i class="ph ph-user-plus"></i></span></div>
+        <div class="ag-stat ag-stat--sm"><span class="ag-stat__value">{{len .PendingUsers}}</span><span class="ag-stat__label">승인 대기</span></div>
+        <div class="ag-stat-card__foot">{{if gt (len .PendingUsers) 0}}<span class="ag-text-warn">처리가 필요합니다</span>{{else}}<span>대기 중인 신청 없음</span>{{end}}</div>
     </div>
-    <div class="kpi">
-        <div class="kpi-label">승인된 사용자</div>
-        <div class="kpi-value">{{len .VerifiedUsers}}</div>
-        <div class="kpi-foot text-muted">활성 + 비활성 계정</div>
+    <div class="ag-card ag-card--sm ag-stat-card ag-col-6">
+        <div class="ag-stat-card__head"><span class="ag-stat-card__icon"><i class="ph ph-users"></i></span></div>
+        <div class="ag-stat ag-stat--sm"><span class="ag-stat__value">{{len .VerifiedUsers}}</span><span class="ag-stat__label">승인된 사용자</span></div>
+        <div class="ag-stat-card__foot"><span>활성 + 비활성 계정</span></div>
     </div>
 </div>
 
-<ul class="nav nav-tabs mb-3" id="adminUserTab" role="tablist">
-    <li class="nav-item" role="presentation">
-        <button class="nav-link {{if not $verifiedActive}}active{{end}}" id="pending-tab" data-bs-toggle="tab" data-bs-target="#pending-tab-pane" type="button" role="tab" aria-controls="pending-tab-pane" aria-selected="{{if $verifiedActive}}false{{else}}true{{end}}">
-            승인 대기 <span class="badge badge-soft-danger ms-1">{{len .PendingUsers}}</span>
-        </button>
-    </li>
-    <li class="nav-item" role="presentation">
-        <button class="nav-link {{if $verifiedActive}}active{{end}}" id="verified-tab" data-bs-toggle="tab" data-bs-target="#verified-tab-pane" type="button" role="tab" aria-controls="verified-tab-pane" aria-selected="{{if $verifiedActive}}true{{else}}false{{end}}">
-            승인된 사용자 <span class="badge badge-neutral ms-1">{{len .VerifiedUsers}}</span>
-        </button>
-    </li>
-</ul>
+<section class="ag-card ag-card--flush" data-ag-tabs id="adminUserTab">
+    <div class="ag-tabs" role="tablist" aria-label="사용자 구분">
+        <button type="button" class="ag-tabs__item{{if not $verifiedActive}} is-active{{end}}" id="pending-tab" role="tab" aria-selected="{{if $verifiedActive}}false{{else}}true{{end}}" data-ag-tab="pending">승인 대기 <span class="ag-badge ag-badge--sm ag-badge--count">{{len .PendingUsers}}</span></button>
+        <button type="button" class="ag-tabs__item{{if $verifiedActive}} is-active{{end}}" id="verified-tab" role="tab" aria-selected="{{if $verifiedActive}}true{{else}}false{{end}}" data-ag-tab="verified">승인된 사용자 <span class="ag-badge ag-badge--sm ag-badge--count">{{len .VerifiedUsers}}</span></button>
+    </div>
 
-<div class="tab-content card shadow-sm border-0 border-top-0">
-
-    <div class="tab-pane fade {{if not $verifiedActive}}show active{{end}}" id="pending-tab-pane" role="tabpanel" aria-labelledby="pending-tab" tabindex="0">
-        <div class="card-body">
-            <h3 class="h5 card-title mb-3">승인 대기 목록</h3>
-            <div class="table-responsive">
-                <table class="table table-hover align-middle">
-                    <thead class="table-light">
-                        <tr>
-                            <th scope="col">ID</th>
-                            <th scope="col">이름 / 이메일</th>
-                            <th scope="col">조직</th>
-                            <th scope="col">상태</th>
-                            <th scope="col">신청일</th>
-                            <th scope="col" class="text-end">작업</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {{range .PendingUsers}}
-                            {{$cnt := index $.ResourceCounts .ID}}
-                            {{$isSelf := eq .ID $.CurrentUserID}}
-                            <tr {{if not .UseYn}}class="text-muted"{{end}}>
-                                <td>{{.ID}}</td>
-                                <td>
-                                    <div>{{.UserName}}</div>
-                                    <small class="text-muted">{{.Email}}</small>
-                                </td>
-                                <td>{{if .Organization}}{{.Organization}}{{else}}-{{end}}</td>
-                                <td>
-                                    {{if .UseYn}}
-                                        <span class="badge badge-soft-warning">승인 대기</span>
-                                    {{else}}
-                                        <span class="badge badge-soft-danger">비활성</span>
-                                    {{end}}
-                                </td>
-                                <td>{{.CreatedAt.Format "2006-01-02 15:04"}}</td>
-                                <td class="text-end">
-                                    {{if $isSelf}}
-                                        <span class="text-muted small">본인 계정은 다른 관리자만 변경할 수 있습니다</span>
-                                    {{else}}
-                                        <div class="d-flex justify-content-end align-items-center gap-2 flex-wrap">
-                                            <form action="/admin/approve/{{.ID}}" method="POST" class="m-0">
-                                                {{if $csrf}}<input type="hidden" name="_csrf" value="{{$csrf}}">{{end}}
-                                                <button type="submit" class="btn btn-primary btn-sm">승인</button>
-                                            </form>
-
-                                            {{/* 미승인 계정도 같은 정책으로 제거할 수 있어야 합니다 (비활성화 → 계정 삭제) */}}
-                                            {{if .UseYn}}
-                                                <form action="/admin/users/deactivate/{{.ID}}?tab=pending" method="POST" class="m-0"
-                                                      onsubmit="return confirm('가입 신청({{.UserName}})을 비활성화하시겠습니까?\n이후 계정 삭제(개인정보 삭제)를 할 수 있습니다.');">
-                                                    {{if $csrf}}<input type="hidden" name="_csrf" value="{{$csrf}}">{{end}}
-                                                    <button type="submit" class="btn btn-outline-warning btn-sm">비활성화</button>
-                                                </form>
-                                                <button type="button" class="btn btn-outline-danger btn-sm" disabled
-                                                        title="먼저 비활성화해야 계정을 삭제할 수 있습니다.">계정 삭제</button>
-                                            {{else}}
-                                                <form action="/admin/users/activate/{{.ID}}?tab=pending" method="POST" class="m-0">
-                                                    {{if $csrf}}<input type="hidden" name="_csrf" value="{{$csrf}}">{{end}}
-                                                    <button type="submit" class="btn btn-outline-success btn-sm">활성화</button>
-                                                </form>
-                                                <form action="/admin/users/delete/{{.ID}}?tab=pending" method="POST" class="m-0"
-                                                      onsubmit="return confirm('가입 신청({{.UserName}} / {{.Email}})의 개인정보를 삭제합니다.\n이름·이메일·조직·OTP 정보가 지워지고 계정은 (삭제된 사용자) 상태로 남습니다.\n되돌릴 수 없습니다. 계속하시겠습니까?');">
-                                                    {{if $csrf}}<input type="hidden" name="_csrf" value="{{$csrf}}">{{end}}
-                                                    <button type="submit" class="btn btn-outline-danger btn-sm">계정 삭제</button>
-                                                </form>
-                                            {{end}}
-                                        </div>
-                                    {{end}}
-                                </td>
-                            </tr>
-                        {{else}}
-                            <tr><td colspan="6" class="text-center text-muted p-4">현재 승인 대기 중인 사용자가 없습니다.</td></tr>
-                        {{end}}
-                    </tbody>
-                </table>
-            </div>
+    <div data-ag-panel="pending" id="pending-tab-pane" role="tabpanel" aria-labelledby="pending-tab"{{if $verifiedActive}} hidden{{end}}>
+        <div class="ag-table-wrap">
+            <table class="ag-table ag-table--dense ag-table--sticky-end">
+                <thead>
+                    <tr>
+                        <th>사용자</th>
+                        <th>조직</th>
+                        <th>신청일</th>
+                        <th>상태</th>
+                        <th class="ag-td--actions"><span class="ag-sr-only">작업</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{range .PendingUsers}}
+                    {{$isSelf := eq .ID $.CurrentUserID}}
+                    <tr{{if not .UseYn}} class="is-muted"{{end}}>
+                        <td><div class="ag-fw-500">{{.UserName}}</div><div class="ag-text-xs ag-text-3">{{.Email}} · <span class="ag-mono">#{{.ID}}</span></div></td>
+                        <td class="ag-text-2">{{if .Organization}}{{.Organization}}{{else}}—{{end}}</td>
+                        <td class="ag-mono ag-text-2">{{.CreatedAt.Format "2006-01-02 15:04"}}</td>
+                        <td>{{if .UseYn}}<span class="ag-badge ag-badge--warn">승인 대기</span>{{else}}<span class="ag-badge">비활성</span>{{end}}</td>
+                        <td class="ag-td--actions">
+                            {{if $isSelf}}
+                            <span class="ag-text-xs ag-text-3">본인 계정은 다른 관리자만 변경할 수 있습니다</span>
+                            {{else}}
+                            <div class="ag-row">
+                                <form action="/admin/approve/{{.ID}}" method="POST">
+                                    {{if $csrf}}<input type="hidden" name="_csrf" value="{{$csrf}}">{{end}}
+                                    <button type="submit" class="ag-btn ag-btn--sm ag-btn--primary"><i class="ph ph-check"></i>승인</button>
+                                </form>
+                                {{/* 미승인 계정도 같은 정책으로 제거할 수 있어야 합니다 (비활성화 → 계정 삭제) */}}
+                                {{if .UseYn}}
+                                <form action="/admin/users/deactivate/{{.ID}}?tab=pending" method="POST"
+                                      data-confirm="가입 신청({{.UserName}})을 비활성화하시겠습니까?\n이후 계정 삭제(개인정보 삭제)를 할 수 있습니다.">
+                                    {{if $csrf}}<input type="hidden" name="_csrf" value="{{$csrf}}">{{end}}
+                                    <button type="submit" class="ag-btn ag-btn--sm ag-btn--outline">비활성화</button>
+                                </form>
+                                {{else}}
+                                <form action="/admin/users/activate/{{.ID}}?tab=pending" method="POST">
+                                    {{if $csrf}}<input type="hidden" name="_csrf" value="{{$csrf}}">{{end}}
+                                    <button type="submit" class="ag-btn ag-btn--sm ag-btn--outline">활성화</button>
+                                </form>
+                                <form action="/admin/users/delete/{{.ID}}?tab=pending" method="POST"
+                                      data-confirm="가입 신청({{.UserName}} / {{.Email}})의 개인정보를 삭제합니다.\n이름·이메일·조직·OTP 정보가 지워지고 계정은 (삭제된 사용자) 상태로 남습니다.\n되돌릴 수 없습니다. 계속하시겠습니까?">
+                                    {{if $csrf}}<input type="hidden" name="_csrf" value="{{$csrf}}">{{end}}
+                                    <button type="submit" class="ag-btn ag-btn--sm ag-btn--ghost ag-btn--danger"><i class="ph ph-trash"></i>계정 삭제</button>
+                                </form>
+                                {{end}}
+                            </div>
+                            {{end}}
+                        </td>
+                    </tr>
+                    {{else}}
+                    <tr><td colspan="5">
+                        <div class="ag-empty">
+                            <span class="ag-empty__icon"><i class="ph ph-user-plus"></i></span>
+                            <p class="ag-empty__title">승인 대기 중인 사용자가 없습니다</p>
+                            <p class="ag-text-sm ag-text-3">가입 신청이 들어오면 여기에 표시됩니다.</p>
+                        </div>
+                    </td></tr>
+                    {{end}}
+                </tbody>
+            </table>
         </div>
     </div>
 
-    <div class="tab-pane fade {{if $verifiedActive}}show active{{end}}" id="verified-tab-pane" role="tabpanel" aria-labelledby="verified-tab" tabindex="0">
-        <div class="card-body">
-            <h3 class="h5 card-title mb-3">승인된 사용자 목록</h3>
-            <p class="text-muted small mb-3">
-                <strong>비활성화</strong>는 로그인만 차단하며 되돌릴 수 있습니다. 등록한 공지는 스케줄대로 계속 발송됩니다.<br>
-                <strong>계정 삭제</strong>는 비활성 상태일 때만 가능하고 <strong>되돌릴 수 없습니다</strong>.
-                이름·이메일·조직·OTP 등 개인정보를 지우고, 등록한 공지·템플릿·봇·채널의 작성자 이력을 유지하기 위해
-                계정 식별자만 <strong>(삭제된 사용자)</strong> 상태로 남깁니다. 리소스 자체는 삭제되지 않습니다.
-            </p>
-            <div class="table-responsive">
-                <table class="table table-hover align-middle">
-                    <thead class="table-light">
-                        <tr>
-                            <th scope="col">ID</th>
-                            <th scope="col">이름 / 이메일</th>
-                            <th scope="col">권한 (Role)</th>
-                            <th scope="col">상태</th>
-                            <th scope="col">등록 리소스</th>
-                            <th scope="col">최근 로그인</th>
-                            <th scope="col" class="text-end">작업</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {{range .VerifiedUsers}}
-                            {{$cnt := index $.ResourceCounts .ID}}
-                            {{$isSelf := eq .ID $.CurrentUserID}}
-                            <tr {{if not .UseYn}}class="text-muted"{{end}}>
-                                <td>{{.ID}}</td>
-                                <td>
-                                    <div>{{.UserName}}{{if $isSelf}} <span class="badge badge-soft-brand ms-1">본인</span>{{end}}</div>
-                                    <small class="text-muted">{{.Email}}</small>
-                                </td>
-                                <td>
-                                    {{if eq .PrivilegesType "ADMIN"}}
-                                        <span class="badge bg-success">ADMIN</span>
-                                    {{else}}
-                                        <span class="badge bg-secondary">USERS</span>
-                                    {{end}}
-                                </td>
-                                <td>
-                                    {{if .UseYn}}
-                                        <span class="badge badge-soft-success">활성</span>
-                                    {{else}}
-                                        <span class="badge badge-soft-danger">비활성</span>
-                                    {{end}}
-                                </td>
-                                <td>
-                                    {{if gt $cnt 0}}
-                                        <span class="badge badge-neutral">{{$cnt}}건</span>
-                                    {{else}}
-                                        <span class="text-muted">0건</span>
-                                    {{end}}
-                                </td>
-                                <td>
-                                    {{if .LastLoginDt}}
-                                        {{.LastLoginDt.Format "2006-01-02 15:04"}}
-                                    {{else}}
-                                        -
-                                    {{end}}
-                                </td>
-                                <td class="text-end">
-                                    {{if $isSelf}}
-                                        <span class="text-muted small">본인 계정은 다른 관리자만 변경할 수 있습니다</span>
-                                    {{else}}
-                                        <div class="d-flex justify-content-end align-items-center gap-2 flex-wrap">
-                                            <form action="/admin/privilege" method="POST" class="inline-form d-flex gap-2">
-                                                {{if $csrf}}<input type="hidden" name="_csrf" value="{{$csrf}}">{{end}}
-                                                <input type="hidden" name="user_id" value="{{.ID}}">
-                                                <select name="new_role" class="form-select form-select-sm" style="width: 110px;">
-                                                    <option value="USERS" {{if eq .PrivilegesType "USERS"}}selected{{end}}>USERS</option>
-                                                    <option value="ADMIN" {{if eq .PrivilegesType "ADMIN"}}selected{{end}}>ADMIN</option>
-                                                </select>
-                                                <button type="submit" class="btn btn-outline-primary btn-sm">변경</button>
-                                            </form>
-
-                                            {{if .UseYn}}
-                                                <form action="/admin/users/deactivate/{{.ID}}" method="POST" class="m-0"
-                                                      onsubmit="return confirm('사용자({{.UserName}})의 계정을 비활성화하시겠습니까?\n로그인은 차단되지만 등록한 공지는 계속 발송됩니다.');">
-                                                    {{if $csrf}}<input type="hidden" name="_csrf" value="{{$csrf}}">{{end}}
-                                                    <button type="submit" class="btn btn-outline-warning btn-sm">비활성화</button>
-                                                </form>
-                                            {{else}}
-                                                <form action="/admin/users/activate/{{.ID}}" method="POST" class="m-0">
-                                                    {{if $csrf}}<input type="hidden" name="_csrf" value="{{$csrf}}">{{end}}
-                                                    <button type="submit" class="btn btn-outline-success btn-sm">활성화</button>
-                                                </form>
-                                            {{end}}
-
-                                            {{/* 리소스 보유는 삭제를 막지 않습니다 — 확인 문구로만 알립니다 */}}
-                                            {{if .UseYn}}
-                                                <button type="button" class="btn btn-outline-danger btn-sm" disabled
-                                                        title="먼저 비활성화해야 계정을 삭제할 수 있습니다.">계정 삭제</button>
-                                            {{else}}
-                                                <form action="/admin/users/delete/{{.ID}}" method="POST" class="m-0"
-                                                      onsubmit="return confirm('사용자({{.UserName}} / {{.Email}})의 개인정보를 삭제합니다.\n이름·이메일·조직·OTP 정보가 지워지고 계정은 (삭제된 사용자) 상태로 남습니다.{{if gt $cnt 0}}\n등록한 리소스 {{$cnt}}건은 삭제되지 않고 작성자 표시만 바뀝니다.{{end}}\n되돌릴 수 없습니다. 계속하시겠습니까?');">
-                                                    {{if $csrf}}<input type="hidden" name="_csrf" value="{{$csrf}}">{{end}}
-                                                    <button type="submit" class="btn btn-outline-danger btn-sm">계정 삭제</button>
-                                                </form>
-                                            {{end}}
-                                        </div>
-                                    {{end}}
-                                </td>
-                            </tr>
-                        {{else}}
-                            <tr><td colspan="7" class="text-center text-muted p-4">승인된 사용자가 없습니다.</td></tr>
-                        {{end}}
-                    </tbody>
-                </table>
-            </div>
+    <div data-ag-panel="verified" id="verified-tab-pane" role="tabpanel" aria-labelledby="verified-tab"{{if not $verifiedActive}} hidden{{end}}>
+        <div class="ag-table-wrap">
+            <table class="ag-table ag-table--dense ag-table--sticky-end">
+                <thead>
+                    <tr>
+                        <th>사용자</th>
+                        <th>권한</th>
+                        <th>상태</th>
+                        <th class="ag-th--num">등록 리소스</th>
+                        <th>최근 로그인</th>
+                        <th class="ag-td--actions"><span class="ag-sr-only">작업</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{range .VerifiedUsers}}
+                    {{$cnt := index $.ResourceCounts .ID}}
+                    {{$isSelf := eq .ID $.CurrentUserID}}
+                    <tr class="{{if .LockedYn}}is-crit{{else if not .UseYn}}is-muted{{end}}">
+                        <td>
+                            <div class="ag-cluster"><span class="ag-fw-500">{{.UserName}}</span>{{if $isSelf}}<span class="ag-badge ag-badge--sm ag-badge--accent">본인</span>{{end}}</div>
+                            <div class="ag-text-xs ag-text-3">{{.Email}} · <span class="ag-mono">#{{.ID}}</span></div>
+                        </td>
+                        <td>
+                            {{if $isSelf}}
+                            <span class="ag-badge ag-badge--plain">{{.PrivilegesType}}</span>
+                            {{else}}
+                            <form action="/admin/privilege" method="POST" class="ag-cluster">
+                                {{if $csrf}}<input type="hidden" name="_csrf" value="{{$csrf}}">{{end}}
+                                <input type="hidden" name="user_id" value="{{.ID}}">
+                                <select name="new_role" class="ag-select ag-select--sm ag-select--inline" aria-label="{{.UserName}} 권한">
+                                    <option value="USERS" {{if eq .PrivilegesType "USERS"}}selected{{end}}>USERS</option>
+                                    <option value="ADMIN" {{if eq .PrivilegesType "ADMIN"}}selected{{end}}>ADMIN</option>
+                                </select>
+                                <button type="submit" class="ag-btn ag-btn--sm ag-btn--ghost">변경</button>
+                            </form>
+                            {{end}}
+                        </td>
+                        <td>
+                            <div class="ag-cluster">
+                                {{if .LockedYn}}<span class="ag-badge ag-badge--crit" title="연속 인증 실패로 잠김 — 잠금 해제 필요">잠김</span>
+                                {{else if not .UseYn}}<span class="ag-badge">비활성</span>
+                                {{else if not .OtpRegistered}}<span class="ag-badge ag-badge--info" title="다음 로그인 때 OTP 를 등록합니다">OTP 미등록</span>
+                                {{else}}<span class="ag-badge ag-badge--good">활성</span>{{end}}
+                            </div>
+                            {{if and (not .LockedYn) (gt .LoginFailCount 0)}}<div class="ag-text-xs ag-text-warn">연속 인증 실패 {{.LoginFailCount}}회</div>{{end}}
+                            {{if and (not .OtpRegistered) .EnrollCodeActive}}<div class="ag-text-xs ag-text-3">등록 코드 발급됨 · 사용 대기</div>{{end}}
+                        </td>
+                        <td class="ag-td--num">{{if gt $cnt 0}}{{$cnt}}건{{else}}<span class="ag-text-3">0건</span>{{end}}</td>
+                        <td class="ag-mono ag-text-2">{{if .LastLoginDt}}{{.LastLoginDt.Format "2006-01-02 15:04"}}{{else}}—{{end}}</td>
+                        <td class="ag-td--actions">
+                            {{if $isSelf}}
+                            <span class="ag-text-xs ag-text-3">본인 계정은 다른 관리자만 변경할 수 있습니다</span>
+                            {{else}}
+                            <div class="ag-row">
+                                {{if or .LockedYn (gt .LoginFailCount 0)}}
+                                <form action="/admin/users/unlock/{{.ID}}" method="POST">
+                                    {{if $csrf}}<input type="hidden" name="_csrf" value="{{$csrf}}">{{end}}
+                                    <button type="submit" class="ag-btn ag-btn--sm ag-btn--outline"><i class="ph ph-lock-open"></i>잠금 해제</button>
+                                </form>
+                                {{end}}
+                                {{if .OtpRegistered}}
+                                <form action="/admin/users/otp-reset/{{.ID}}" method="POST"
+                                      data-confirm="사용자({{.UserName}})의 OTP 를 초기화하시겠습니까?\n1회용 등록 코드가 발급되며, 사용자는 다음 로그인 때 이 코드로 본인 확인 후 OTP 를 다시 등록합니다(기기 분실 · 교체 시).">
+                                    {{if $csrf}}<input type="hidden" name="_csrf" value="{{$csrf}}">{{end}}
+                                    <button type="submit" class="ag-btn ag-btn--sm ag-btn--outline"><i class="ph ph-arrow-counter-clockwise"></i>OTP 초기화</button>
+                                </form>
+                                {{else if .UseYn}}
+                                <form action="/admin/users/enroll-code/{{.ID}}" method="POST"
+                                      {{if .EnrollCodeActive}}data-confirm="사용자({{.UserName}})의 등록 코드를 다시 발급하시겠습니까?\n이전 코드는 무효가 됩니다."{{end}}>
+                                    {{if $csrf}}<input type="hidden" name="_csrf" value="{{$csrf}}">{{end}}
+                                    <button type="submit" class="ag-btn ag-btn--sm {{if .EnrollCodeActive}}ag-btn--outline{{else}}ag-btn--primary{{end}}"><i class="ph ph-key"></i>{{if .EnrollCodeActive}}등록 코드 재발급{{else}}등록 코드 발급{{end}}</button>
+                                </form>
+                                {{end}}
+                                {{if .UseYn}}
+                                <form action="/admin/users/deactivate/{{.ID}}" method="POST"
+                                      data-confirm="사용자({{.UserName}})의 계정을 비활성화하시겠습니까?\n로그인은 차단되지만 등록한 공지는 계속 발송됩니다.">
+                                    {{if $csrf}}<input type="hidden" name="_csrf" value="{{$csrf}}">{{end}}
+                                    <button type="submit" class="ag-btn ag-btn--sm ag-btn--ghost">비활성화</button>
+                                </form>
+                                {{/* 리소스 보유는 삭제를 막지 않습니다 — 확인 문구로만 알립니다 */}}
+                                <button type="button" class="ag-btn ag-btn--sm ag-btn--icon ag-btn--ghost ag-btn--danger" disabled aria-label="계정 삭제 — 먼저 비활성화해야 합니다" data-tip="먼저 비활성화해야 삭제할 수 있습니다"><i class="ph ph-trash"></i></button>
+                                {{else}}
+                                <form action="/admin/users/activate/{{.ID}}" method="POST">
+                                    {{if $csrf}}<input type="hidden" name="_csrf" value="{{$csrf}}">{{end}}
+                                    <button type="submit" class="ag-btn ag-btn--sm ag-btn--ghost">활성화</button>
+                                </form>
+                                <form action="/admin/users/delete/{{.ID}}" method="POST"
+                                      data-confirm="사용자({{.UserName}} / {{.Email}})의 개인정보를 삭제합니다.\n이름·이메일·조직·OTP 정보가 지워지고 계정은 (삭제된 사용자) 상태로 남습니다.{{if gt $cnt 0}}\n등록한 리소스 {{$cnt}}건은 삭제되지 않고 작성자 표시만 바뀝니다.{{end}}\n되돌릴 수 없습니다. 계속하시겠습니까?">
+                                    {{if $csrf}}<input type="hidden" name="_csrf" value="{{$csrf}}">{{end}}
+                                    <button type="submit" class="ag-btn ag-btn--sm ag-btn--icon ag-btn--ghost ag-btn--danger" aria-label="계정 삭제" data-tip="계정 삭제"><i class="ph ph-trash"></i></button>
+                                </form>
+                                {{end}}
+                            </div>
+                            {{end}}
+                        </td>
+                    </tr>
+                    {{else}}
+                    <tr><td colspan="6">
+                        <div class="ag-empty">
+                            <span class="ag-empty__icon"><i class="ph ph-users"></i></span>
+                            <p class="ag-empty__title">승인된 사용자가 없습니다</p>
+                        </div>
+                    </td></tr>
+                    {{end}}
+                </tbody>
+            </table>
         </div>
+        <div class="ag-table-foot"><span><strong>비활성화</strong>는 로그인만 막으며 되돌릴 수 있습니다. 등록한 공지는 스케줄대로 계속 발송됩니다.
+            <strong>계정 삭제</strong>는 비활성 상태에서만 할 수 있고 <strong>되돌릴 수 없습니다</strong> — 이름 · 이메일 · 조직 · OTP 를 지우고, 작성자 이력을 위해 계정 식별자만 (삭제된 사용자)로 남깁니다. 리소스는 삭제되지 않습니다.</span></div>
     </div>
+</section>
+
 </div>

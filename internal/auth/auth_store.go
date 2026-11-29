@@ -5,9 +5,10 @@ import (
 	"fmt"
 	"log"
 	"strings"
+	"time"
 
-	"github.com/jmoiron/sqlx"
 	_ "github.com/go-sql-driver/mysql"
+	"github.com/jmoiron/sqlx"
 
 	"harbinger/internal/secret"
 )
@@ -54,7 +55,9 @@ func (s *Store) CreateUser(user *User) error {
 const userSelectColumns = `
 		id, user_name, email, organization,
 		otp_code, privileges_type, last_login_dt,
-		verify_yn, use_yn, delete_yn, theme_pref,
+		verify_yn, use_yn, delete_yn, login_fail_count, locked_yn, theme_pref,
+		enroll_code, enroll_code_fail_count,
+		(enroll_code IS NOT NULL AND enroll_code_expire_dt > NOW()) AS enroll_code_active,
 		created_at, updated_by, updated_at`
 
 // GetUserByEmail 은 이메일로 사용자 1행을 조회합니다.
@@ -133,7 +136,7 @@ func (s *Store) UpdateUserThemePref(userID uint64, theme string) error {
 
 // UpdateUserOTP 는 OTP 비밀키와 마지막 로그인 시각을 갱신합니다.
 // (OTP 등록 단계 마지막에만 호출 — 평소 로그인은 UpdateLastLogin)
-// 시각은 DB NOW()(세션 time_zone = HARBINGER_TIMEZONE) — Go time.Now() 를 넘기면 드라이버가 DSN loc(UTC)로 바꿔 저장합니다.
+// 시각은 DB NOW()(세션 time_zone = 서비스 시간대 설정) — Go time.Now() 를 넘기면 드라이버가 DSN loc(UTC)로 바꿔 저장합니다.
 func (s *Store) UpdateUserOTP(email string, otpSecret string) error {
 	query := `
 		UPDATE users
@@ -156,7 +159,7 @@ func (s *Store) UpdateUserOTP(email string, otpSecret string) error {
 	return nil
 }
 
-// UpdateLastLogin 은 평소 로그인(OTP 인증 통과) 때 마지막 로그인 시각을 DB NOW()(HARBINGER_TIMEZONE) 로 갱신합니다.
+// UpdateLastLogin 은 평소 로그인(OTP 인증 통과) 때 마지막 로그인 시각을 DB NOW()(서비스 시간대) 로 갱신합니다.
 // updated_at 은 updated_by 와 짝인 관리자 변경 시각이라 로그인으로 바뀌지 않게 그대로 둡니다
 // (컬럼에 ON UPDATE CURRENT_TIMESTAMP 가 있어도 유지되도록 명시).
 func (s *Store) UpdateLastLogin(userID uint64) error {
@@ -194,7 +197,9 @@ func (s *Store) GetPendingUsers() ([]User, error) {
 func (s *Store) GetAllVerifiedUsers() ([]User, error) {
 	var users []User
 	query := `
-		SELECT id, user_name, email, organization, privileges_type, last_login_dt, verify_yn, use_yn, delete_yn
+		SELECT id, user_name, email, organization, privileges_type, last_login_dt, verify_yn, use_yn, delete_yn,
+		       login_fail_count, locked_yn, (otp_code IS NOT NULL) AS otp_registered,
+		       (enroll_code IS NOT NULL AND enroll_code_expire_dt > NOW()) AS enroll_code_active
 		FROM users
 		WHERE verify_yn = TRUE AND delete_yn = FALSE
 		ORDER BY use_yn DESC, last_login_dt DESC
@@ -269,6 +274,11 @@ func (s *Store) AnonymizeUser(userID uint64, actorID uint64) error {
 			organization    = NULL,
 			otp_code        = NULL,
 			last_login_dt   = NULL,
+			login_fail_count = 0,
+			locked_yn       = FALSE,
+			enroll_code     = NULL,
+			enroll_code_expire_dt = NULL,
+			enroll_code_fail_count = 0,
 			privileges_type = 'USERS',
 			theme_pref      = 'light',
 			verify_yn       = FALSE,
@@ -358,7 +368,6 @@ func (s *Store) CountResourcesByOwner() (map[uint64]int, error) {
 	return counts, nil
 }
 
-
 // openOTP 는 조회한 사용자의 otp_code 를 복호화합니다(이관 전 평문은 그대로).
 func openOTP(user *User) error {
 	plain, err := secret.OpenPtr(user.OtpCode)
@@ -367,4 +376,83 @@ func openOTP(user *User) error {
 	}
 	user.OtpCode = plain
 	return nil
+}
+
+// CountActiveByEmail 은 삭제되지 않은 같은 이메일 계정 수입니다(users.email 에 UNIQUE 가 없어 가입 시 확인).
+func (s *Store) CountActiveByEmail(email string) (int, error) {
+	var n int
+	err := s.db.Get(&n, `SELECT COUNT(*) FROM users WHERE email = ? AND delete_yn = FALSE`, email)
+	return n, err
+}
+
+// RecordLoginFailure 는 연속 실패 횟수를 1 올리고, maxFailures 에 닿으면 잠급니다.
+// 잠겼는지(이번에 잠겼거나 이미 잠긴 상태)를 돌려줍니다.
+// MySQL UPDATE 는 SET 을 왼쪽부터 평가하므로 locked_yn 을 먼저 계산합니다.
+func (s *Store) RecordLoginFailure(userID uint64, maxFailures int) (bool, error) {
+	_, err := s.db.Exec(`
+		UPDATE users
+		SET locked_yn = IF(login_fail_count + 1 >= ?, TRUE, locked_yn),
+		    login_fail_count = login_fail_count + 1,
+		    updated_at = updated_at
+		WHERE id = ?`, maxFailures, userID)
+	if err != nil {
+		log.Printf("[ERROR] RecordLoginFailure DB 에러: %v", err)
+		return false, err
+	}
+	var locked bool
+	if err := s.db.Get(&locked, `SELECT locked_yn FROM users WHERE id = ?`, userID); err != nil {
+		return false, err
+	}
+	return locked, nil
+}
+
+// ResetLoginFailures 는 로그인 성공 시 연속 실패 횟수를 0 으로 되돌립니다.
+func (s *Store) ResetLoginFailures(userID uint64) error {
+	_, err := s.db.Exec(`UPDATE users SET login_fail_count = 0, updated_at = updated_at WHERE id = ? AND login_fail_count <> 0`, userID)
+	return err
+}
+
+// UnlockUser 는 잠금을 풀고 실패 횟수를 0 으로 되돌립니다(관리자).
+func (s *Store) UnlockUser(userID, actorID uint64) error {
+	_, err := s.db.Exec(`UPDATE users SET locked_yn = FALSE, login_fail_count = 0, updated_by = ?, updated_at = NOW() WHERE id = ?`, actorID, userID)
+	return err
+}
+
+// ResetUserOTP 는 OTP 를 지우고 잠금을 풀며 새 등록 코드(해시)를 넣습니다(관리자).
+// 다음 로그인에 등록 코드(또는 Slack 인증 코드)로 본인 확인 후 OTP 를 다시 등록합니다.
+func (s *Store) ResetUserOTP(userID, actorID uint64, codeHash string, ttl time.Duration) error {
+	_, err := s.db.Exec(`UPDATE users SET otp_code = NULL, locked_yn = FALSE, login_fail_count = 0,
+		enroll_code = ?, enroll_code_expire_dt = DATE_ADD(NOW(), INTERVAL ? SECOND), enroll_code_fail_count = 0,
+		updated_by = ?, updated_at = NOW() WHERE id = ?`, codeHash, int64(ttl.Seconds()), actorID, userID)
+	return err
+}
+
+// SetEnrollCode 는 OTP 미등록 계정에 등록 코드(해시)를 발급 · 재발급합니다. 이전 코드는 덮어써 무효가 됩니다.
+func (s *Store) SetEnrollCode(userID, actorID uint64, codeHash string, ttl time.Duration) error {
+	_, err := s.db.Exec(`UPDATE users SET enroll_code = ?, enroll_code_expire_dt = DATE_ADD(NOW(), INTERVAL ? SECOND),
+		enroll_code_fail_count = 0, updated_by = ?, updated_at = NOW() WHERE id = ? AND otp_code IS NULL`,
+		codeHash, int64(ttl.Seconds()), actorID, userID)
+	return err
+}
+
+// ConsumeEnrollCode 는 본인 확인이 끝난 등록 코드를 지웁니다(1회용).
+func (s *Store) ConsumeEnrollCode(userID uint64) error {
+	_, err := s.db.Exec(`UPDATE users SET enroll_code = NULL, enroll_code_expire_dt = NULL, enroll_code_fail_count = 0,
+		updated_at = updated_at WHERE id = ?`, userID)
+	return err
+}
+
+// RecordEnrollCodeFailure 는 등록 코드 실패를 1 올리고, max 에 닿으면 코드를 즉시 만료시킵니다(해시는 남겨 재발급 전까지 등록 불가).
+func (s *Store) RecordEnrollCodeFailure(userID uint64, max int) (invalidated bool, err error) {
+	if _, err = s.db.Exec(`UPDATE users SET
+		enroll_code_expire_dt = IF(enroll_code_fail_count + 1 >= ?, NOW(), enroll_code_expire_dt),
+		enroll_code_fail_count = enroll_code_fail_count + 1, updated_at = updated_at
+		WHERE id = ? AND enroll_code IS NOT NULL`, max, userID); err != nil {
+		return false, err
+	}
+	var n int
+	if err = s.db.Get(&n, `SELECT enroll_code_fail_count FROM users WHERE id = ?`, userID); err != nil {
+		return false, err
+	}
+	return n >= max, nil
 }

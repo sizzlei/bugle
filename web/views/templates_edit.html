@@ -1,61 +1,53 @@
-<div class="page-header">
-    <div>
-        <h1 class="page-header-title">템플릿 수정</h1>
-        <p class="page-header-subtitle">#{{.Template.ID}} · {{.Template.TemplateName}}</p>
+{{/* 템플릿 수정 — 좌측 JSON 편집, 우측 Slack 미리보기(스크롤을 따라 고정) */}}
+<div class="ag-page">
+
+<nav class="ag-breadcrumb" aria-label="위치">
+    <a href="/templates">템플릿 관리</a><span class="ag-breadcrumb__sep">/</span><span>수정</span>
+</nav>
+
+<div class="ag-page-header">
+    <div class="ag-page-header__title">
+        <h1>{{.Template.TemplateName}}</h1>
+        <p class="ag-text-2"><span class="ag-mono">#{{.Template.ID}}</span> · Slack Block Kit 템플릿</p>
     </div>
-    <div class="page-header-actions">
-        <a href="/templates" class="btn btn-secondary">목록으로</a>
+    <div class="ag-page-header__actions">
+        <a href="/templates" class="ag-btn ag-btn--ghost">목록으로</a>
     </div>
 </div>
 
-<div class="row g-4">
-    <!-- 좌측: 폼 -->
-    <div class="col-lg-7">
-        <div class="surface-card">
-            <div class="surface-card-body">
-                <form action="/templates/edit/{{.Template.ID}}" method="POST" id="templateEditForm">
-                    <div class="mb-3">
-                        <label for="template_name" class="form-label">템플릿 명</label>
-                        <input type="text" id="template_name" name="template_name" class="form-control" required value="{{.Template.TemplateName}}">
-                    </div>
-
-                    <div class="mb-3">
-                        <div class="d-flex justify-content-between align-items-center mb-1">
-                            <label for="template_contents" class="form-label mb-0">템플릿 내용 (Slack Block Kit JSON)</label>
-                            <a href="#" id="formatJsonBtnEdit" class="text-decoration-none" style="font-size: .8125rem;">JSON 포매팅</a>
-                        </div>
-                        <textarea id="template_contents" name="template_contents" class="form-control" rows="22" required style="font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, monospace; font-size: .8125rem;">{{.Template.TemplateContents}}</textarea>
-                        <p class="form-text mt-2">
-                            변수: <code>&lt;title&gt;</code>, <code>&lt;content&gt;</code>, <code>&lt;refer&gt;</code>. 미리보기에는 변수가 보라색 칩으로 표시됩니다.
-                        </p>
-                    </div>
-
-                    <div class="d-flex justify-content-end gap-2 mt-4">
-                        <a href="/templates" class="btn btn-secondary">취소</a>
-                        <button type="submit" class="btn btn-primary">템플릿 수정</button>
-                    </div>
-                </form>
+<div class="ag-grid">
+    <form action="/templates/edit/{{.Template.ID}}" method="POST" id="templateEditForm" class="ag-card ag-col-7">
+        <div class="ag-field">
+            <label class="ag-label" for="template_name">템플릿 이름 <span class="ag-req">*</span></label>
+            <input class="ag-input" type="text" id="template_name" name="template_name" required value="{{.Template.TemplateName}}">
+        </div>
+        <div class="ag-field">
+            <div class="ag-cluster ag-cluster--between">
+                <label class="ag-label" for="template_contents">템플릿 내용 (Block Kit JSON) <span class="ag-req">*</span></label>
+                <button type="button" id="formatJsonBtnEdit" class="ag-btn ag-btn--sm ag-btn--ghost"><i class="ph ph-brackets-curly"></i>JSON 정렬</button>
             </div>
+            <textarea class="ag-code" id="template_contents" name="template_contents" rows="22" spellcheck="false" required>{{.Template.TemplateContents}}</textarea>
+            <span class="ag-hint">변수: <code>&lt;title&gt;</code> · <code>&lt;content&gt;</code> · <code>&lt;refer&gt;</code> — 미리보기에는 칩으로 표시됩니다.</span>
         </div>
-    </div>
+        <div class="ag-form-actions">
+            <a href="/templates" class="ag-btn ag-btn--ghost">취소</a>
+            <button type="submit" class="ag-btn ag-btn--primary">수정 저장</button>
+        </div>
+    </form>
 
-    <!-- 우측: 라이브 프리뷰 -->
-    <div class="col-lg-5">
-        <div class="sp-preview-wrap">
-            <h6 class="sp-preview-title">
-                <span class="dot-indicator"></span>
-                Slack 미리보기
-            </h6>
+    <aside class="ag-col-5">
+        <div class="ag-slack">
+            <div class="ag-slack__title"><span class="ag-dot"></span>Slack 미리보기</div>
             <div id="slackPreview" data-bot-name="Harbinger"></div>
-            <p class="text-muted mt-3 mb-0" style="font-size: .75rem;">
-                실제 Slack과 차이가 있을 수 있습니다 (Block Kit 일부 사양 근사 렌더).
-            </p>
+            <p class="ag-text-xs ag-text-3">실제 Slack 과 차이가 있을 수 있습니다(Block Kit 일부 사양 근사 렌더).</p>
         </div>
-    </div>
+    </aside>
 </div>
 
-<script src="/public/js/templates.js"></script>
-<script>
+</div>
+
+<script src="/public/js/templates.js?v=2"></script>
+<script nonce="{{.cspNonce}}">
 (function () {
     const ta = document.getElementById('template_contents');
     const out = document.getElementById('slackPreview');
@@ -63,16 +55,11 @@
 
     let timer = null;
     function refresh() {
-        out.innerHTML = HarbingerSlackPreview.render(ta.value, {
-            botName: out.dataset.botName || 'Harbinger',
-            mode: 'ATTACHMENT'
-        });
+        out.innerHTML = HarbingerSlackPreview.render(ta.value, { botName: out.dataset.botName || 'Harbinger', mode: 'ATTACHMENT' });
     }
-    function debounced() {
-        clearTimeout(timer);
-        timer = setTimeout(refresh, 150);
-    }
-    ta.addEventListener('input', debounced);
+    ta.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(refresh, 150); });
+    // templates.js 가 로드 시 JSON 을 정렬한 뒤 그린다
+    document.addEventListener('DOMContentLoaded', refresh);
     refresh();
 })();
 </script>

@@ -38,3 +38,6 @@ data/
 # Editor/IDE
 # .idea/
 # .vscode/
+
+# 패스프레이즈 env 파일(0600) — 레포 · 이미지에 넣지 않습니다
+secrets/

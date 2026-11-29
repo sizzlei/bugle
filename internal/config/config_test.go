@@ -60,3 +60,32 @@ func TestValidateRejectsKMS(t *testing.T) {
 		t.Fatalf("kms 는 지원하지 않아야 합니다: %v", err)
 	}
 }
+
+func TestLoadRejectsOpenDataDir(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "data")
+	path := filepath.Join(dir, "config.enc.json")
+	if err := WriteToFileWith(path, sampleConfig(), "pass-1234"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadFromFileWith(path, "pass-1234"); !errors.Is(err, ErrDirPermission) {
+		t.Fatalf("0755 디렉터리는 ErrDirPermission 이어야 합니다: %v", err)
+	}
+}
+
+func TestValidateTLSMode(t *testing.T) {
+	c := sampleConfig()
+	c.SchemaVersion = CurrentSchemaVersion
+	for _, ok := range []string{"", "preferred", "skip-verify", "true"} {
+		c.Repository.TLS = ok
+		if err := c.Validate(); err != nil {
+			t.Errorf("%q 는 허용돼야 합니다: %v", ok, err)
+		}
+	}
+	c.Repository.TLS = "false; DROP"
+	if err := c.Validate(); !errors.Is(err, ErrInvalidTLSMode) {
+		t.Fatalf("잘못된 TLS 모드: %v", err)
+	}
+}

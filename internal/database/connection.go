@@ -34,17 +34,23 @@ type DBI struct {
 	Endpoint string
 	Port     int
 	Database string
+	// TLS 는 go-sql-driver/mysql tls 파라미터("", "preferred", "skip-verify", "true")입니다.
+	TLS string
 }
 
 // buildDSN 은 접속 정보로 DSN 을 만듭니다. parseTime · charset 에 타임아웃 3종을 더합니다.
 //
-// time_zone 은 세션 변수로 HARBINGER_TIMEZONE(기본 Asia/Seoul)의 현재 오프셋을 넣습니다.
+// time_zone 은 세션 변수로 서비스 시간대 설정 server_timezone(기본 Asia/Seoul)의 현재 오프셋을 넣습니다.
 // 발송 대상 조회 · 대시보드가 DB NOW() / CURDATE() 를 기준으로 삼으므로, DB 서버 시간대(RDS 기본 UTC 등)와
 // 무관하게 서비스 기준 시간대로 맞춥니다. (원본은 DB 파라미터 그룹의 KST 설정에 의존했습니다)
 func buildDSN(i DBI) string {
 	timeZone := url.QueryEscape("'" + runtimeenv.MySQLOffset(time.Now()) + "'")
-	return fmt.Sprintf("%s:%s@tcp(%s:%d)/%s?parseTime=true&charset=utf8mb4&timeout=%s&readTimeout=%s&writeTimeout=%s&time_zone=%s",
+	dsn := fmt.Sprintf("%s:%s@tcp(%s:%d)/%s?parseTime=true&charset=utf8mb4&timeout=%s&readTimeout=%s&writeTimeout=%s&time_zone=%s",
 		i.User, i.Password, i.Endpoint, i.Port, i.Database, dialTimeout, ioTimeout, ioTimeout, timeZone)
+	if i.TLS != "" {
+		dsn += "&tls=" + url.QueryEscape(i.TLS)
+	}
+	return dsn
 }
 
 // configurePool 은 연결 수 상한 · 수명을 설정합니다.
