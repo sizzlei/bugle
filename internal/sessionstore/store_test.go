@@ -3,7 +3,7 @@ package sessionstore
 import (
 	"testing"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 )
 
 // Storage 가 fiber.Storage 인터페이스를 만족하는지 컴파일 시점에 확인합니다.

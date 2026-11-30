@@ -1,6 +1,6 @@
 package dashboard
 
-import "github.com/gofiber/fiber/v2"
+import "github.com/gofiber/fiber/v3"
 
 // RegisterRoutes 는 대시보드 라우트를 등록합니다.
 func RegisterRoutes(r fiber.Router, h *DashboardHandler) {

@@ -1,6 +1,6 @@
 package channel
 
-import "github.com/gofiber/fiber/v2"
+import "github.com/gofiber/fiber/v3"
 
 // RegisterRoutes 는 채널 관리 라우트를 등록합니다.
 func RegisterRoutes(r fiber.Router, h *ChannelHandler) {

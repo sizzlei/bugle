@@ -30,11 +30,13 @@ import (
 	"time"
 
 	_ "github.com/go-sql-driver/mysql" // 드라이버 임포트
-	"github.com/gofiber/fiber/v2"
-	"github.com/gofiber/fiber/v2/middleware/csrf"
-	"github.com/gofiber/fiber/v2/middleware/limiter"
-	"github.com/gofiber/fiber/v2/middleware/session"
-	"github.com/gofiber/template/html/v2"
+	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/extractors"
+	"github.com/gofiber/fiber/v3/middleware/csrf"
+	"github.com/gofiber/fiber/v3/middleware/limiter"
+	"github.com/gofiber/fiber/v3/middleware/session"
+	"github.com/gofiber/fiber/v3/middleware/static"
+	"github.com/gofiber/template/html/v3"
 	"github.com/jmoiron/sqlx"
 	log "github.com/sirupsen/logrus" // Logrus 사용
 
@@ -148,10 +150,10 @@ func runServer(loaded *config.Config, configPath, harbingerPort string) {
 	// 세션 저장소: 서비스 계정은 DML 만 가지므로 테이블을 만들지 않는 자체 구현을 씁니다.
 	sessionStorage := sessionstore.New(dbo.DB, sessionstore.DefaultGCInterval)
 	defer sessionStorage.Close()
-	sessionStore := session.New(session.Config{
+	sessionStore := session.NewStore(session.Config{
 		Storage:        sessionStorage,
-		Expiration:     30 * time.Minute,
-		KeyLookup:      "cookie:harbinger_session",
+		IdleTimeout:    30 * time.Minute,
+		Extractor:      extractors.FromCookie("harbinger_session"),
 		CookieSecure:   cookieSecure, // 설정 cookie_secure (HTTPS 운영)
 		CookieHTTPOnly: true,
 		CookieSameSite: "Lax",
@@ -207,8 +209,8 @@ func runServer(loaded *config.Config, configPath, harbingerPort string) {
 	}
 	if len(proxies) > 0 {
 		// 신뢰 프록시에서 온 요청만 프록시 헤더의 IP 를 믿습니다(감사 로그 · 레이트리밋 기준 IP).
-		fiberCfg.EnableTrustedProxyCheck = true
-		fiberCfg.TrustedProxies = proxies
+		fiberCfg.TrustProxy = true
+		fiberCfg.TrustProxyConfig = fiber.TrustProxyConfig{Proxies: proxies}
 		fiberCfg.ProxyHeader = settingsSvc.Get(settings.KeyProxyHeader)
 	}
 	app := fiber.New(fiberCfg)
@@ -220,20 +222,20 @@ func runServer(loaded *config.Config, configPath, harbingerPort string) {
 	app.Use(middleware.SecurityHeaders(func() bool { return cookieSecure }))
 
 	// 6. 정적 파일(CSS, JS) 라우팅
-	app.Static("/public", "./web/public")
+	app.Get("/public*", static.New("./web/public"))
 
 	// 인증 엔드포인트 레이트리밋 (IP 기준, 메모리) — 계정 잠금과 별도로 대량 시도를 늦춥니다.
 	app.Use(limiter.New(limiter.Config{
 		Max:        60,
 		Expiration: time.Minute,
-		KeyGenerator: func(c *fiber.Ctx) string {
+		KeyGenerator: func(c fiber.Ctx) string {
 			return c.IP()
 		},
-		Next: func(c *fiber.Ctx) bool {
+		Next: func(c fiber.Ctx) bool {
 			return c.Method() != fiber.MethodPost || !strings.HasPrefix(c.Path(), "/auth/") ||
 				c.Path() == "/auth/extend" || c.Path() == "/auth/logout"
 		},
-		LimitReached: func(c *fiber.Ctx) error {
+		LimitReached: func(c fiber.Ctx) error {
 			log.WithField("ip", c.IP()).WithField("path", c.Path()).Warn("인증 요청 레이트리밋 초과")
 			return c.Status(fiber.StatusTooManyRequests).SendString("요청이 너무 많습니다. 1분 뒤 다시 시도하세요.")
 		},
@@ -244,22 +246,21 @@ func runServer(loaded *config.Config, configPath, harbingerPort string) {
 	//   _csrf form 필드로 검증됨 (layout.html 의 JS가 모든 form submit / htmx 요청에 토큰을 자동 첨부)
 	// - /health 와 정적 자산은 CSRF 면제
 	app.Use(csrf.New(csrf.Config{
-		KeyLookup:      "form:_csrf",
+		Extractor:      extractors.FromForm("_csrf"),
 		CookieName:     "harbinger_csrf",
 		CookieSameSite: "Lax",
 		CookieSecure:   cookieSecure,
-		CookieHTTPOnly: false, // JS가 읽어 form/htmx 요청에 자동 첨부
-		Expiration:     12 * time.Hour,
-		ContextKey:     "csrf_token",
-		Next: func(c *fiber.Ctx) bool {
+		CookieHTTPOnly: false,          // JS가 읽어 form/htmx 요청에 자동 첨부
+		IdleTimeout:    12 * time.Hour, // 토큰은 화면에서 csrf.TokenFromContext 로 읽음(v2 ContextKey "csrf_token" 대체)
+		Next: func(c fiber.Ctx) bool {
 			path := c.Path()
 			return path == "/health" || strings.HasPrefix(path, "/public/")
 		},
 	}))
 
 	// 7. 라우트 등록 (각 패키지의 RegisterRoutes 위임)
-	app.Get("/", func(c *fiber.Ctx) error { return c.Redirect("/auth/login") })
-	app.Get("/health", func(c *fiber.Ctx) error {
+	app.Get("/", func(c fiber.Ctx) error { return c.Redirect().To("/auth/login") })
+	app.Get("/health", func(c fiber.Ctx) error {
 		return c.Status(fiber.StatusOK).SendString("harbinger is OK.")
 	})
 
@@ -328,7 +329,7 @@ func runSetupMode(configFilePath, servicePort string) *setup.Result {
 	app.Use(limiter.New(limiter.Config{
 		Max:        30,
 		Expiration: time.Minute,
-		Next:       func(c *fiber.Ctx) bool { return !strings.HasPrefix(c.Path(), "/setup") },
+		Next:       func(c fiber.Ctx) bool { return !strings.HasPrefix(c.Path(), "/setup") },
 	}))
 
 	setupHandler := setup.NewHandler(configFilePath, setupToken, "./web/views")

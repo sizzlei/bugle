@@ -1,6 +1,7 @@
 package flash
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -11,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gofiber/fiber/v2"
-	"github.com/gofiber/fiber/v2/middleware/session"
+	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/middleware/session"
 	log "github.com/sirupsen/logrus"
 	logtest "github.com/sirupsen/logrus/hooks/test"
 )
@@ -61,6 +62,16 @@ func (s *testStorage) Delete(key string) error {
 func (s *testStorage) Reset() error { return nil }
 func (s *testStorage) Close() error { return nil }
 
+// Fiber v3 Storage 인터페이스의 context 버전 — 위 메서드에 위임합니다.
+func (s *testStorage) GetWithContext(_ context.Context, key string) ([]byte, error) {
+	return s.Get(key)
+}
+func (s *testStorage) SetWithContext(_ context.Context, key string, val []byte, exp time.Duration) error {
+	return s.Set(key, val, exp)
+}
+func (s *testStorage) DeleteWithContext(_ context.Context, key string) error { return s.Delete(key) }
+func (s *testStorage) ResetWithContext(_ context.Context) error              { return s.Reset() }
+
 func (s *testStorage) setCount() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -74,15 +85,15 @@ type popped struct {
 
 func newTestApp(store *session.Store) *fiber.App {
 	app := fiber.New()
-	app.Get("/success", func(c *fiber.Ctx) error {
+	app.Get("/success", func(c fiber.Ctx) error {
 		Success(c, store, "등록했습니다")
 		return c.SendString("ok")
 	})
-	app.Get("/error", func(c *fiber.Ctx) error {
+	app.Get("/error", func(c fiber.Ctx) error {
 		Error(c, store, "등록 실패")
 		return c.SendString("ok")
 	})
-	app.Get("/pop", func(c *fiber.Ctx) error {
+	app.Get("/pop", func(c fiber.Ctx) error {
 		s, f := Pop(c, store)
 		return c.JSON(popped{s, f})
 	})
@@ -95,7 +106,7 @@ func do(t *testing.T, app *fiber.App, path string, cookies []*http.Cookie) *http
 	for _, ck := range cookies {
 		req.AddCookie(ck)
 	}
-	resp, err := app.Test(req, 5000)
+	resp, err := app.Test(req, fiber.TestConfig{Timeout: 5 * time.Second})
 	if err != nil {
 		t.Fatalf("GET %s 실패: %v", path, err)
 	}
@@ -116,7 +127,7 @@ func pop(t *testing.T, app *fiber.App, cookies []*http.Cookie) popped {
 }
 
 func TestSuccessErrorPop_RoundTrip(t *testing.T) {
-	store := session.New(session.Config{Storage: newTestStorage(false)})
+	store := session.NewStore(session.Config{Storage: newTestStorage(false)})
 	app := newTestApp(store)
 
 	cookies := do(t, app, "/success", nil).Cookies()
@@ -133,7 +144,7 @@ func TestSuccessErrorPop_RoundTrip(t *testing.T) {
 
 func TestPop_NoFlashDoesNotSave(t *testing.T) {
 	storage := newTestStorage(false)
-	store := session.New(session.Config{Storage: storage})
+	store := session.NewStore(session.Config{Storage: storage})
 	app := newTestApp(store)
 
 	// 세션 없는 첫 방문(로그인 화면 등) — 빈 세션을 만들어 저장하지 않아야 합니다.
@@ -164,7 +175,7 @@ func TestStoreDown_NoPanicAndWarns(t *testing.T) {
 		log.StandardLogger().ReplaceHooks(make(log.LevelHooks))
 	})
 
-	store := session.New(session.Config{Storage: newTestStorage(true)})
+	store := session.NewStore(session.Config{Storage: newTestStorage(true)})
 	app := newTestApp(store)
 	// 세션 쿠키가 있어야 저장소 읽기를 시도합니다(로그인한 사용자와 같은 상태).
 	loggedIn := []*http.Cookie{{Name: "session_id", Value: "logged-in-session"}}

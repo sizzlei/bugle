@@ -5,16 +5,16 @@ import (
 	"fmt"
 	"runtime/debug"
 
-	"github.com/gofiber/fiber/v2"
-	fiberrecover "github.com/gofiber/fiber/v2/middleware/recover"
-	"github.com/gofiber/fiber/v2/utils"
+	"github.com/gofiber/fiber/v3"
+	fiberrecover "github.com/gofiber/fiber/v3/middleware/recover"
+	"github.com/gofiber/utils/v2"
 	log "github.com/sirupsen/logrus"
 )
 
 // requestFields 는 로그에 남길 요청 정보입니다.
 // Fiber 는 c.Method() · c.Path() 문자열의 메모리를 다음 요청에서 재사용하므로 복사해서 넣습니다
 // (복사하지 않으면 로그 항목을 나중에 읽을 때 다른 요청의 경로로 바뀌어 있습니다).
-func requestFields(c *fiber.Ctx) log.Fields {
+func requestFields(c fiber.Ctx) log.Fields {
 	return log.Fields{
 		"method": utils.CopyString(c.Method()),
 		"path":   utils.CopyString(c.Path()),
@@ -35,7 +35,7 @@ const localsPanicLogged = "panic_logged"
 func Recover() fiber.Handler {
 	return fiberrecover.New(fiberrecover.Config{
 		EnableStackTrace: true,
-		StackTraceHandler: func(c *fiber.Ctx, e interface{}) {
+		StackTraceHandler: func(c fiber.Ctx, e interface{}) {
 			// 스택을 필드로 넣어 패닉 1건이 로그 1줄로 남게 합니다.
 			log.WithFields(requestFields(c)).WithFields(log.Fields{
 				"panic": fmt.Sprint(e),
@@ -50,7 +50,7 @@ func Recover() fiber.Handler {
 //
 // 상세(에러 문자열 · SQL · 경로)는 서버 로그에만 남기고, 응답에는 상태별 일반 문구만 보냅니다.
 // 5xx 는 Error, 4xx(CSRF 거절 · 없는 경로 등)는 Warn 입니다.
-func ErrorHandler(c *fiber.Ctx, err error) error {
+func ErrorHandler(c fiber.Ctx, err error) error {
 	code := fiber.StatusInternalServerError
 	var fe *fiber.Error
 	if errors.As(err, &fe) {

@@ -8,8 +8,8 @@ import (
     "strings"
     "time"
 
-    "github.com/gofiber/fiber/v2"
-    "github.com/gofiber/fiber/v2/middleware/session"
+    "github.com/gofiber/fiber/v3"
+    "github.com/gofiber/fiber/v3/middleware/session"
     log "github.com/sirupsen/logrus" // (logrus 표준 사용)
 
     "harbinger/internal/flash"
@@ -32,7 +32,7 @@ func NewNoticeHandler(service *Service, store *session.Store) *NoticeHandler {
 
 // HandleShowNoticePage 는 'GET /notices' — 공지 목록 페이지 (진행중/종료 탭).
 // 쿼리 파라미터: q=제목검색, group_id=그룹필터, mine=1(ADMIN 의 본인 공지만).
-func (h *NoticeHandler) HandleShowNoticePage(c *fiber.Ctx) error {
+func (h *NoticeHandler) HandleShowNoticePage(c fiber.Ctx) error {
     // 1. 플래시 메시지 읽기 (세션을 못 읽으면 안내만 생략)
     flashSuccess, flashError := flash.Pop(c, h.store)
 
@@ -99,7 +99,7 @@ func (h *NoticeHandler) HandleShowNoticePage(c *fiber.Ctx) error {
 
 // HandleShowCreateNoticePage 는 'GET /notices/new' — 새 공지 등록 페이지.
 // 수정 화면과 동일한 notices_form.html 을 IsEdit=false 로 렌더 (좌: 폼 / 우: Slack 미리보기).
-func (h *NoticeHandler) HandleShowCreateNoticePage(c *fiber.Ctx) error {
+func (h *NoticeHandler) HandleShowCreateNoticePage(c fiber.Ctx) error {
     flashSuccess, flashError := flash.Pop(c, h.store)
 
     formData, err := h.service.GetCreatePageData()
@@ -123,10 +123,10 @@ func (h *NoticeHandler) HandleShowCreateNoticePage(c *fiber.Ctx) error {
 }
 
 // HandleCreateNotice 는 'POST /notices' — 새 공지 스케줄을 INSERT 후 목록으로 redirect.
-func (h *NoticeHandler) HandleCreateNotice(c *fiber.Ctx) error {
+func (h *NoticeHandler) HandleCreateNotice(c fiber.Ctx) error {
     // 1. 폼 데이터 파싱
     var req CreateNoticeRequest
-    if err := c.BodyParser(&req); err != nil {
+    if err := c.Bind().Body(&req); err != nil {
         log.Warnf("공지 생성 폼 파싱 실패: %v", err)
         return c.Status(fiber.StatusBadRequest).SendString("공지 폼 입력이 잘못되었습니다.")
     }
@@ -143,13 +143,13 @@ func (h *NoticeHandler) HandleCreateNotice(c *fiber.Ctx) error {
         flash.Success(c, h.store, "공지 스케줄이 성공적으로 등록되었습니다.")
     }
 
-    return c.Redirect("/notices")
+    return c.Redirect().To("/notices")
 }
 
 // HandleShowEditNoticePage 는 'GET /notices/edit/:id' — 공지 수정 페이지 (notices_form, IsEdit=true).
 // 저장된 notice_contents JSON 을 ContentsMap 으로 분해해 변수별 입력란에 prefill.
-func (h *NoticeHandler) HandleShowEditNoticePage(c *fiber.Ctx) error {
-    id, err := c.ParamsInt("id")
+func (h *NoticeHandler) HandleShowEditNoticePage(c fiber.Ctx) error {
+    id, err := strconv.Atoi(c.Params("id"))
     if err != nil || id <= 0 {
         return c.Status(400).SendString("유효하지 않은 ID입니다.")
     }
@@ -160,7 +160,7 @@ func (h *NoticeHandler) HandleShowEditNoticePage(c *fiber.Ctx) error {
     notice, err := h.service.GetNoticeForViewer(uint64(id), userID, userRole)
     if errors.Is(err, ErrNoticeForbidden) {
         flash.Error(c, h.store, httperror.SafeMessage(err))
-        return c.Redirect("/notices")
+        return c.Redirect().To("/notices")
     }
     if err != nil {
         return c.Status(404).SendString("공지 스케줄을 찾을 수 없습니다.")
@@ -200,15 +200,15 @@ func (h *NoticeHandler) HandleShowEditNoticePage(c *fiber.Ctx) error {
 
 // HandleUpdateNotice 는 'POST /notices/edit/:id' — 공지 스케줄 UPDATE.
 // 권한 체크: ADMIN 또는 본인이 만든 공지만 수정 가능 (policy.CanModifyResource).
-func (h *NoticeHandler) HandleUpdateNotice(c *fiber.Ctx) error {
-    id, err := c.ParamsInt("id")
+func (h *NoticeHandler) HandleUpdateNotice(c fiber.Ctx) error {
+    id, err := strconv.Atoi(c.Params("id"))
     if err != nil || id <= 0 {
         return c.Status(400).SendString("유효하지 않은 ID입니다.")
     }
 
     // 1. 폼 데이터 파싱
     var req CreateNoticeRequest
-    if err := c.BodyParser(&req); err != nil {
+    if err := c.Bind().Body(&req); err != nil {
         return c.Status(fiber.StatusBadRequest).SendString("공지 폼 입력이 잘못되었습니다.")
     }
 
@@ -226,12 +226,12 @@ func (h *NoticeHandler) HandleUpdateNotice(c *fiber.Ctx) error {
         flash.Success(c, h.store, "공지 스케줄(ID: "+strconv.Itoa(id)+")이 성공적으로 수정되었습니다.")
     }
 
-    return c.Redirect(fmt.Sprintf("/notices/edit/%d", id))
+    return c.Redirect().To(fmt.Sprintf("/notices/edit/%d", id))
 }
 
 // HandleDeleteNotice 는 'POST /notices/delete/:id' — 공지 스케줄 DELETE (권한 체크 동일).
-func (h *NoticeHandler) HandleDeleteNotice(c *fiber.Ctx) error {
-    id, err := c.ParamsInt("id")
+func (h *NoticeHandler) HandleDeleteNotice(c fiber.Ctx) error {
+    id, err := strconv.Atoi(c.Params("id"))
     if err != nil || id <= 0 {
         return c.Status(400).SendString("유효하지 않은 ID입니다.")
     }
@@ -250,14 +250,14 @@ func (h *NoticeHandler) HandleDeleteNotice(c *fiber.Ctx) error {
         flash.Success(c, h.store, "공지 스케줄(ID: "+strconv.Itoa(id)+")이 성공적으로 삭제되었습니다.")
     }
 
-    return c.Redirect("/notices")
+    return c.Redirect().To("/notices")
 }
 
 // HandleTestSendNotice 는 'POST /notices/test/:id' — 본인 Slack DM 으로 테스트 발송.
 // 실제 발송 로직(SendScheduledNotice)과 동일한 메시지 빌더(buildMessage)를 재사용하므로
 // 운영자는 발송 전 실제 모습을 검증할 수 있음.
-func (h *NoticeHandler) HandleTestSendNotice(c *fiber.Ctx) error {
-    id, err := c.ParamsInt("id")
+func (h *NoticeHandler) HandleTestSendNotice(c fiber.Ctx) error {
+    id, err := strconv.Atoi(c.Params("id"))
     if err != nil || id <= 0 {
         return c.Status(400).SendString("유효하지 않은 ID입니다.")
     }
@@ -279,16 +279,16 @@ func (h *NoticeHandler) HandleTestSendNotice(c *fiber.Ctx) error {
 
     // 3. 같은 공지의 수정 화면으로 돌아감 — 테스트 발송 버튼은 수정 화면에만 있습니다.
     // (Referer 헤더는 클라이언트가 보내는 값이라 그대로 이동 주소로 쓰면 외부 주소로도 이동할 수 있음)
-    return c.Redirect(fmt.Sprintf("/notices/edit/%d", id))
+    return c.Redirect().To(fmt.Sprintf("/notices/edit/%d", id))
 }
 
 
 // HandleShowNoticeHistoryPage 는 'GET /notices/history/:id' — 채널 단위 발송 이력 페이지.
 // 쿼리 파라미터: start_de, end_de (YYYY-MM-DD 기간 필터).
 // 응답엔 SUCCESS / FAILED 합계(SuccessCount, FailCount) 도 함께 전달.
-func (h *NoticeHandler) HandleShowNoticeHistoryPage(c *fiber.Ctx) error {
+func (h *NoticeHandler) HandleShowNoticeHistoryPage(c fiber.Ctx) error {
     // 1. ID 파라미터 가져오기
-    id, err := c.ParamsInt("id")
+    id, err := strconv.Atoi(c.Params("id"))
     if err != nil || id <= 0 {
         return c.Status(400).SendString("유효하지 않은 ID입니다.")
     }
@@ -307,12 +307,12 @@ func (h *NoticeHandler) HandleShowNoticeHistoryPage(c *fiber.Ctx) error {
     notice, err := h.service.GetNoticeForViewer(uintID, userID, userRole)
     if errors.Is(err, ErrNoticeForbidden) {
         flash.Error(c, h.store, httperror.SafeMessage(err))
-        return c.Redirect("/notices")
+        return c.Redirect().To("/notices")
     }
     if err != nil {
         log.Errorf("공지 이력 조회 실패 (원본 공지 %d 조회 실패): %v", uintID, err)
         flash.Error(c, h.store, "이력을 조회할 원본 공지를 찾을 수 없습니다.")
-        return c.Redirect("/notices")
+        return c.Redirect().To("/notices")
     }
 
     // 5. (서비스 호출) 발송 이력 목록 조회

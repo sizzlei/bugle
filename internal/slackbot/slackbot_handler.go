@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strconv"
 
-	"github.com/gofiber/fiber/v2"
-	"github.com/gofiber/fiber/v2/middleware/session" // (플래시 메시지용)
+	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/middleware/session" // (플래시 메시지용)
 	log "github.com/sirupsen/logrus"
 
 	"harbinger/internal/audit"
@@ -28,7 +28,7 @@ func (h *SlackbotHandler) WithAudit(a *audit.Store) *SlackbotHandler {
 	return h
 }
 
-func (h *SlackbotHandler) log(c *fiber.Ctx, action string, id uint64, detail string) {
+func (h *SlackbotHandler) log(c fiber.Ctx, action string, id uint64, detail string) {
 	if h.audit != nil {
 		h.audit.Log(c, action, "BOT", strconv.FormatUint(id, 10), detail)
 	}
@@ -43,7 +43,7 @@ func NewSlackbotHandler(service *Service, store *session.Store) *SlackbotHandler
 }
 
 // HandleShowBotPage는 'GET /bots' 요청을 처리합니다.
-func (h *SlackbotHandler) HandleShowBotPage(c *fiber.Ctx) error {
+func (h *SlackbotHandler) HandleShowBotPage(c fiber.Ctx) error {
 	// 1. 플래시 메시지 읽기 (세션을 못 읽으면 안내만 생략)
 	flashSuccess, flashError := flash.Pop(c, h.store)
 
@@ -70,14 +70,14 @@ func (h *SlackbotHandler) HandleShowBotPage(c *fiber.Ctx) error {
 }
 
 // HandleCreateBot는 'POST /bots' 요청을 처리합니다.
-func (h *SlackbotHandler) HandleCreateBot(c *fiber.Ctx) error {
+func (h *SlackbotHandler) HandleCreateBot(c fiber.Ctx) error {
 	// 1. 폼 데이터 파싱
 	type botForm struct {
 		BotName  string `form:"bot_name"`
 		BotToken string `form:"bot_token"`
 	}
 	form := new(botForm)
-	if err := c.BodyParser(form); err != nil {
+	if err := c.Bind().Body(form); err != nil {
 		return c.Status(fiber.StatusBadRequest).SendString("봇 폼 입력이 잘못되었습니다.")
 	}
 
@@ -97,12 +97,12 @@ func (h *SlackbotHandler) HandleCreateBot(c *fiber.Ctx) error {
 		h.log(c, audit.ActionBotCreate, 0, "이름="+form.BotName)
 	}
 
-	return c.Redirect("/bots")
+	return c.Redirect().To("/bots")
 }
 
 // HandleShowEditBotPage는 'GET /bots/edit/:id' 요청을 처리합니다.
-func (h *SlackbotHandler) HandleShowEditBotPage(c *fiber.Ctx) error {
-	id, err := c.ParamsInt("id")
+func (h *SlackbotHandler) HandleShowEditBotPage(c fiber.Ctx) error {
+	id, err := strconv.Atoi(c.Params("id"))
 	if err != nil || id <= 0 {
 		return c.Status(400).SendString("유효하지 않은 ID입니다.")
 	}
@@ -110,7 +110,7 @@ func (h *SlackbotHandler) HandleShowEditBotPage(c *fiber.Ctx) error {
 	// (신규) 기본 봇(ID=1)은 수정 페이지 접근 차단 (UI 보호)
 	if id == 1 {
 		flash.Error(c, h.store, "기본 봇(ID: 1)은 수정할 수 없습니다.")
-		return c.Redirect("/bots")
+		return c.Redirect().To("/bots")
 	}
 
 	// 1. 서비스 호출 (봇 1개 조회)
@@ -123,7 +123,7 @@ func (h *SlackbotHandler) HandleShowEditBotPage(c *fiber.Ctx) error {
 	// 수정 화면도 수정 권한(작성자 또는 ADMIN)이 있을 때만 보여줍니다 — 저장 API 와 같은 기준.
 	if err := policy.CanModifyResource(c.Locals("user_id").(uint64), c.Locals("user_role").(string), uint64(bot.CreatedID), "봇"); err != nil {
 		flash.Error(c, h.store, httperror.SafeMessage(err))
-		return c.Redirect("/bots")
+		return c.Redirect().To("/bots")
 	}
 
 	// 2. Locals에서 UserRole 가져오기
@@ -140,8 +140,8 @@ func (h *SlackbotHandler) HandleShowEditBotPage(c *fiber.Ctx) error {
 }
 
 // HandleUpdateBot는 'POST /bots/edit/:id' 요청을 처리합니다.
-func (h *SlackbotHandler) HandleUpdateBot(c *fiber.Ctx) error {
-	id, err := c.ParamsInt("id")
+func (h *SlackbotHandler) HandleUpdateBot(c fiber.Ctx) error {
+	id, err := strconv.Atoi(c.Params("id"))
 	if err != nil || id <= 0 {
 		return c.Status(400).SendString("유효하지 않은 ID입니다.")
 	}
@@ -152,7 +152,7 @@ func (h *SlackbotHandler) HandleUpdateBot(c *fiber.Ctx) error {
 		BotToken string `form:"bot_token"`
 	}
 	form := new(botForm)
-	if err := c.BodyParser(form); err != nil {
+	if err := c.Bind().Body(form); err != nil {
 		return c.Status(fiber.StatusBadRequest).SendString("봇 폼 입력이 잘못되었습니다.")
 	}
 
@@ -179,12 +179,12 @@ func (h *SlackbotHandler) HandleUpdateBot(c *fiber.Ctx) error {
 		h.log(c, audit.ActionBotUpdate, uint64(id), detail)
 	}
 
-	return c.Redirect("/bots")
+	return c.Redirect().To("/bots")
 }
 
 // HandleDeleteBot는 'POST /bots/delete/:id' 요청을 처리합니다.
-func (h *SlackbotHandler) HandleDeleteBot(c *fiber.Ctx) error {
-	id, err := c.ParamsInt("id")
+func (h *SlackbotHandler) HandleDeleteBot(c fiber.Ctx) error {
+	id, err := strconv.Atoi(c.Params("id"))
 	if err != nil || id <= 0 {
 		return c.Status(400).SendString("유효하지 않은 ID입니다.")
 	}
@@ -204,5 +204,5 @@ func (h *SlackbotHandler) HandleDeleteBot(c *fiber.Ctx) error {
 		h.log(c, audit.ActionBotDelete, uint64(id), "")
 	}
 
-	return c.Redirect("/bots")
+	return c.Redirect().To("/bots")
 }

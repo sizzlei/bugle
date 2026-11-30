@@ -1,6 +1,6 @@
 package auth
 
-import "github.com/gofiber/fiber/v2"
+import "github.com/gofiber/fiber/v3"
 
 // RegisterPublicRoutes 는 인증 불필요한 /auth/* 라우트를 등록합니다.
 func RegisterPublicRoutes(r fiber.Router, h *AuthHandler) {

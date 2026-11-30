@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strconv"
 
-	"github.com/gofiber/fiber/v2"
-	"github.com/gofiber/fiber/v2/middleware/session" // (플래시 메시지용)
+	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/middleware/session" // (플래시 메시지용)
 	log "github.com/sirupsen/logrus"                 // (logrus 표준 사용)
 
 	"harbinger/internal/flash"
@@ -29,8 +29,8 @@ func NewChannelHandler(service *Service, store *session.Store) *ChannelHandler {
 // HandleGroupInfoFragment 는 'GET /channels/groups/:id/info' (HTMX) 요청을 처리합니다.
 // 공지 폼에서 채널 그룹을 선택할 때 매핑된 채널 수/이름을 라이브로 보여주기 위한
 // 작은 HTML 프래그먼트를 반환합니다.
-func (h *ChannelHandler) HandleGroupInfoFragment(c *fiber.Ctx) error {
-	id, err := c.ParamsInt("id")
+func (h *ChannelHandler) HandleGroupInfoFragment(c fiber.Ctx) error {
+	id, err := strconv.Atoi(c.Params("id"))
 	if err != nil || id <= 0 {
 		return c.Status(fiber.StatusBadRequest).SendString("")
 	}
@@ -47,7 +47,7 @@ func (h *ChannelHandler) HandleGroupInfoFragment(c *fiber.Ctx) error {
 
 // HandleShowChannelPage 는 'GET /channels' — 채널 관리 화면.
 // 좌측 그룹 목록 / 우측 매핑 편집 (선택된 group_id 가 쿼리에 있을 때).
-func (h *ChannelHandler) HandleShowChannelPage(c *fiber.Ctx) error {
+func (h *ChannelHandler) HandleShowChannelPage(c fiber.Ctx) error {
 	// 1. 플래시 메시지 읽기 (세션을 못 읽으면 안내만 생략)
 	flashSuccess, flashError := flash.Pop(c, h.store)
 
@@ -77,12 +77,12 @@ func (h *ChannelHandler) HandleShowChannelPage(c *fiber.Ctx) error {
 }
 
 // HandleCreateChannelGroup은 'POST /channels/groups' 요청을 처리합니다. (모달 생성)
-func (h *ChannelHandler) HandleCreateChannelGroup(c *fiber.Ctx) error {
+func (h *ChannelHandler) HandleCreateChannelGroup(c fiber.Ctx) error {
 	form := new(struct {
 		GroupName string `form:"group_name"`
 		GroupDesc string `form:"group_desc"`
 	})
-	if err := c.BodyParser(form); err != nil {
+	if err := c.Bind().Body(form); err != nil {
 		return c.Status(fiber.StatusBadRequest).SendString("그룹 폼 입력이 잘못되었습니다.")
 	}
 
@@ -100,16 +100,16 @@ func (h *ChannelHandler) HandleCreateChannelGroup(c *fiber.Ctx) error {
 		flash.Success(c, h.store, "채널 그룹이 성공적으로 생성되었습니다.")
 	}
 
-	return c.Redirect("/channels")
+	return c.Redirect().To("/channels")
 }
 
 // HandleCreateChannelDetail은 'POST /channels/details' 요청을 처리합니다. (모달 생성)
-func (h *ChannelHandler) HandleCreateChannelDetail(c *fiber.Ctx) error {
+func (h *ChannelHandler) HandleCreateChannelDetail(c fiber.Ctx) error {
 	form := new(struct {
 		ChannelName string `form:"channel_name"`
 		ChannelID   string `form:"channel_id"`
 	})
-	if err := c.BodyParser(form); err != nil {
+	if err := c.Bind().Body(form); err != nil {
 		return c.Status(fiber.StatusBadRequest).SendString("상세 채널 폼 입력이 잘못되었습니다.")
 	}
 
@@ -127,17 +127,17 @@ func (h *ChannelHandler) HandleCreateChannelDetail(c *fiber.Ctx) error {
 		flash.Success(c, h.store, "상세 채널이 성공적으로 등록되었습니다.")
 	}
 
-	return c.Redirect("/channels")
+	return c.Redirect().To("/channels")
 }
 
 // HandleUpdateMapping은 'POST /channels/map' 요청을 처리합니다. (매핑 저장)
-func (h *ChannelHandler) HandleUpdateMapping(c *fiber.Ctx) error {
+func (h *ChannelHandler) HandleUpdateMapping(c fiber.Ctx) error {
 	type mappingForm struct {
 		GroupID   uint64   `form:"group_id"`
 		DetailIDs []uint64 `form:"detail_ids"`
 	}
 	form := new(mappingForm)
-	if err := c.BodyParser(form); err != nil {
+	if err := c.Bind().Body(form); err != nil {
 		return c.Status(fiber.StatusBadRequest).SendString("매핑 폼 입력이 잘못되었습니다.")
 	}
 
@@ -153,17 +153,17 @@ func (h *ChannelHandler) HandleUpdateMapping(c *fiber.Ctx) error {
 		flash.Success(c, h.store, "채널 매핑이 성공적으로 저장되었습니다.")
 	}
 
-	return c.Redirect(fmt.Sprintf("/channels?group_id=%d", form.GroupID))
+	return c.Redirect().To(fmt.Sprintf("/channels?group_id=%d", form.GroupID))
 }
 
 // --- (수정) '페이지 보기' 핸들러 2개 삭제 ---
-// func (h *ChannelHandler) HandleShowEditGroupPage(c *fiber.Ctx) error { ... }
-// func (h *ChannelHandler) HandleShowEditDetailPage(c *fiber.Ctx) error { ... }
+// func (h *ChannelHandler) HandleShowEditGroupPage(c fiber.Ctx) error { ... }
+// func (h *ChannelHandler) HandleShowEditDetailPage(c fiber.Ctx) error { ... }
 
 
 // HandleUpdateGroup는 'POST /channels/groups/edit/:id' 요청을 처리합니다. (모달 수정)
-func (h *ChannelHandler) HandleUpdateGroup(c *fiber.Ctx) error {
-	id, err := c.ParamsInt("id")
+func (h *ChannelHandler) HandleUpdateGroup(c fiber.Ctx) error {
+	id, err := strconv.Atoi(c.Params("id"))
 	if err != nil || id <= 0 {
 		return c.Status(400).SendString("유효하지 않은 ID입니다.")
 	}
@@ -172,7 +172,7 @@ func (h *ChannelHandler) HandleUpdateGroup(c *fiber.Ctx) error {
 		GroupName string `form:"group_name"`
 		GroupDesc string `form:"group_desc"`
 	})
-	if err := c.BodyParser(form); err != nil {
+	if err := c.Bind().Body(form); err != nil {
 		return c.Status(fiber.StatusBadRequest).SendString("그룹 폼 입력이 잘못되었습니다.")
 	}
 	
@@ -191,12 +191,12 @@ func (h *ChannelHandler) HandleUpdateGroup(c *fiber.Ctx) error {
 		flash.Success(c, h.store, "채널 그룹(ID: "+strconv.Itoa(id)+")이 성공적으로 수정되었습니다.")
 	}
 	
-	return c.Redirect("/channels")
+	return c.Redirect().To("/channels")
 }
 
 // HandleDeleteGroup는 'POST /channels/groups/delete/:id' 요청을 처리합니다. (삭제)
-func (h *ChannelHandler) HandleDeleteGroup(c *fiber.Ctx) error {
-	id, err := c.ParamsInt("id")
+func (h *ChannelHandler) HandleDeleteGroup(c fiber.Ctx) error {
+	id, err := strconv.Atoi(c.Params("id"))
 	if err != nil || id <= 0 {
 		return c.Status(400).SendString("유효하지 않은 ID입니다.")
 	}
@@ -213,12 +213,12 @@ func (h *ChannelHandler) HandleDeleteGroup(c *fiber.Ctx) error {
 		flash.Success(c, h.store, "채널 그룹(ID: "+strconv.Itoa(id)+")이 성공적으로 삭제되었습니다.")
 	}
 
-	return c.Redirect("/channels")
+	return c.Redirect().To("/channels")
 }
 
 // HandleUpdateDetail은 'POST /channels/details/edit/:id' 요청을 처리합니다. (모달 수정)
-func (h *ChannelHandler) HandleUpdateDetail(c *fiber.Ctx) error {
-	id, err := c.ParamsInt("id")
+func (h *ChannelHandler) HandleUpdateDetail(c fiber.Ctx) error {
+	id, err := strconv.Atoi(c.Params("id"))
 	if err != nil || id <= 0 {
 		return c.Status(400).SendString("유효하지 않은 ID입니다.")
 	}
@@ -227,7 +227,7 @@ func (h *ChannelHandler) HandleUpdateDetail(c *fiber.Ctx) error {
 		ChannelName string `form:"channel_name"`
 		ChannelID   string `form:"channel_id"`
 	})
-	if err := c.BodyParser(form); err != nil {
+	if err := c.Bind().Body(form); err != nil {
 		return c.Status(fiber.StatusBadRequest).SendString("상세 채널 폼 입력이 잘못되었습니다.")
 	}
 	
@@ -246,12 +246,12 @@ func (h *ChannelHandler) HandleUpdateDetail(c *fiber.Ctx) error {
 		flash.Success(c, h.store, "상세 채널(ID: "+strconv.Itoa(id)+")이 성공적으로 수정되었습니다.")
 	}
 	
-	return c.Redirect("/channels")
+	return c.Redirect().To("/channels")
 }
 
 // HandleDeleteDetail은 'POST /channels/details/delete/:id' 요청을 처리합니다. (삭제)
-func (h *ChannelHandler) HandleDeleteDetail(c *fiber.Ctx) error {
-	id, err := c.ParamsInt("id")
+func (h *ChannelHandler) HandleDeleteDetail(c fiber.Ctx) error {
+	id, err := strconv.Atoi(c.Params("id"))
 	if err != nil || id <= 0 {
 		return c.Status(400).SendString("유효하지 않은 ID입니다.")
 	}
@@ -268,5 +268,5 @@ func (h *ChannelHandler) HandleDeleteDetail(c *fiber.Ctx) error {
 		flash.Success(c, h.store, "상세 채널(ID: "+strconv.Itoa(id)+")이 성공적으로 삭제되었습니다.")
 	}
 
-	return c.Redirect("/channels")
+	return c.Redirect().To("/channels")
 }

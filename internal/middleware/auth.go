@@ -4,8 +4,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gofiber/fiber/v2"
-	"github.com/gofiber/fiber/v2/middleware/session"
+	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/middleware/session"
 	log "github.com/sirupsen/logrus"
 )
 
@@ -53,12 +53,12 @@ const localsAuthChecked = "auth_checked"
 
 // redirectToLogin 은 로그인 화면으로 보냅니다.
 // HTMX 요청은 페이지 전체 교체 대신 HX-Redirect 헤더로 부드럽게 이동시킵니다.
-func redirectToLogin(c *fiber.Ctx) error {
+func redirectToLogin(c fiber.Ctx) error {
 	if c.Get("HX-Request") != "" {
 		c.Set("HX-Redirect", "/auth/login")
 		return c.SendStatus(fiber.StatusUnauthorized)
 	}
-	return c.Redirect("/auth/login")
+	return c.Redirect().To("/auth/login")
 }
 
 // markIfDue 는 세션 key 에 남긴 마지막 시각(unix)으로부터 every 가 지났는지 판단하고,
@@ -95,7 +95,7 @@ func renewDue(sess *session.Session) bool {
 //
 // isActive 가 nil 이면 활성 재검증을 건너뜁니다.
 func AuthMiddleware(store *session.Store, isActive IsUserActiveFunc) fiber.Handler {
-	return func(c *fiber.Ctx) error {
+	return func(c fiber.Ctx) error {
 		if isAuthBypassed(c.Path()) {
 			return c.Next()
 		}
@@ -106,8 +106,9 @@ func AuthMiddleware(store *session.Store, isActive IsUserActiveFunc) fiber.Handl
 		sess, err := store.Get(c)
 		if err != nil {
 			log.WithError(err).Warn("미들웨어: 세션 조회 실패")
-			return c.Redirect("/auth/login")
+			return c.Redirect().To("/auth/login")
 		}
+		defer sess.Release() // v3: 세션 객체를 풀에 돌려줌(자동 반환 없음)
 
 		emailInterface := sess.Get("logged_in_email")
 		userIDInterface := sess.Get("user_id")
@@ -160,7 +161,7 @@ func AuthMiddleware(store *session.Store, isActive IsUserActiveFunc) fiber.Handl
 		// 활성 확인 시각을 갱신했을 때만 저장합니다 (그 사이 요청은 저장 없이 통과).
 		// renewDue 를 먼저 불러 저장할 때 연장 시각도 함께 남깁니다.
 		if renewDue(sess) || recheckMarked {
-			sess.SetExpiry(sessionExtendBy)
+			sess.SetIdleTimeout(sessionExtendBy)
 			if err := sess.Save(); err != nil {
 				log.WithError(err).Warn("미들웨어: 세션 만료 갱신 저장 실패")
 			}

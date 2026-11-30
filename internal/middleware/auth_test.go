@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -8,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gofiber/fiber/v2"
-	"github.com/gofiber/fiber/v2/middleware/session"
+	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/middleware/session"
 )
 
 // countingStorage 는 세션 저장소 읽기 · 쓰기 횟수를 세는 메모리 저장소입니다.
@@ -50,6 +51,18 @@ func (s *countingStorage) Delete(key string) error {
 func (s *countingStorage) Reset() error { return nil }
 func (s *countingStorage) Close() error { return nil }
 
+// Fiber v3 Storage 인터페이스의 context 버전 — 위 메서드에 위임합니다.
+func (s *countingStorage) GetWithContext(_ context.Context, key string) ([]byte, error) {
+	return s.Get(key)
+}
+func (s *countingStorage) SetWithContext(_ context.Context, key string, val []byte, exp time.Duration) error {
+	return s.Set(key, val, exp)
+}
+func (s *countingStorage) DeleteWithContext(_ context.Context, key string) error {
+	return s.Delete(key)
+}
+func (s *countingStorage) ResetWithContext(_ context.Context) error { return s.Reset() }
+
 func (s *countingStorage) resetCounts() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -65,12 +78,12 @@ func (s *countingStorage) counts() (gets, writes int) {
 // newAuthTestApp 은 main.go 와 같은 모양으로 미들웨어를 겁니다.
 // "/" 그룹의 AuthMiddleware 는 모든 경로에 걸리므로 /admin/* 는 AuthMiddleware 를 두 번 지납니다.
 func newAuthTestApp(storage *countingStorage) *fiber.App {
-	store := session.New(session.Config{Storage: storage})
+	store := session.NewStore(session.Config{Storage: storage})
 	isActive := func(uint64) (bool, error) { return true, nil }
 
 	app := fiber.New()
 	// 세션 준비용 — main.go 의 공개 라우트처럼 그룹보다 먼저 등록
-	app.Get("/seed/:role", func(c *fiber.Ctx) error {
+	app.Get("/seed/:role", func(c fiber.Ctx) error {
 		sess, err := store.Get(c)
 		if err != nil {
 			return err
@@ -79,20 +92,20 @@ func newAuthTestApp(storage *countingStorage) *fiber.App {
 		sess.Set("user_id", uint64(42))
 		sess.Set("privileges_type", c.Params("role"))
 		// 마지막 연장 · 활성 재확인 시각을 N초 전으로 (쿼리에 있을 때만)
-		if ago := c.QueryInt("renewed_ago", -1); ago >= 0 {
+		if ago := fiber.Query[int](c, "renewed_ago", -1); ago >= 0 {
 			sess.Set(sessionRenewedAt, time.Now().Add(-time.Duration(ago)*time.Second).Unix())
 		}
-		if ago := c.QueryInt("checked_ago", -1); ago >= 0 {
+		if ago := fiber.Query[int](c, "checked_ago", -1); ago >= 0 {
 			sess.Set(sessionActiveCheckedAt, time.Now().Add(-time.Duration(ago)*time.Second).Unix())
 		}
 		return sess.Save()
 	})
 
 	appGroup := app.Group("/", AuthMiddleware(store, isActive))
-	appGroup.Get("/dashboard", func(c *fiber.Ctx) error { return c.SendString("dashboard") })
+	appGroup.Get("/dashboard", func(c fiber.Ctx) error { return c.SendString("dashboard") })
 
 	adminGroup := app.Group("/admin", AuthMiddleware(store, isActive), AdminOnlyMiddleware(store))
-	adminGroup.Get("/users", func(c *fiber.Ctx) error { return c.SendString("admin users") })
+	adminGroup.Get("/users", func(c fiber.Ctx) error { return c.SendString("admin users") })
 	return app
 }
 
@@ -102,7 +115,7 @@ func doGet(t *testing.T, app *fiber.App, path string, cookies []*http.Cookie) *h
 	for _, ck := range cookies {
 		req.AddCookie(ck)
 	}
-	resp, err := app.Test(req, 5000)
+	resp, err := app.Test(req, fiber.TestConfig{Timeout: 5 * time.Second})
 	if err != nil {
 		t.Fatalf("GET %s: %v", path, err)
 	}
@@ -121,7 +134,7 @@ func TestAuthMiddleware_RunsOncePerRequest(t *testing.T) {
 	}{
 		{"관리자 화면", "ADMIN", "/admin/users", http.StatusOK, ""},
 		{"일반 화면", "USERS", "/dashboard", http.StatusOK, ""},
-		{"일반 사용자의 관리자 화면 접근", "USERS", "/admin/users", http.StatusFound, "/dashboard"},
+		{"일반 사용자의 관리자 화면 접근", "USERS", "/admin/users", http.StatusSeeOther, "/dashboard"},
 	}
 
 	for _, tc := range cases {
@@ -150,8 +163,8 @@ func TestAuthMiddleware_NotLoggedIn(t *testing.T) {
 	app := newAuthTestApp(newCountingStorage())
 	for _, path := range []string{"/dashboard", "/admin/users"} {
 		resp := doGet(t, app, path, nil)
-		if loc := resp.Header.Get("Location"); resp.StatusCode != http.StatusFound || loc != "/auth/login" {
-			t.Errorf("%s: status = %d, Location = %q, want 302 /auth/login", path, resp.StatusCode, loc)
+		if loc := resp.Header.Get("Location"); resp.StatusCode != http.StatusSeeOther || loc != "/auth/login" {
+			t.Errorf("%s: status = %d, Location = %q, want 303 /auth/login", path, resp.StatusCode, loc)
 		}
 	}
 }

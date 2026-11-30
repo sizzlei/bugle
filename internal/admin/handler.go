@@ -7,8 +7,9 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/gofiber/fiber/v2"
-	"github.com/gofiber/fiber/v2/middleware/session"
+	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/middleware/csrf"
+	"github.com/gofiber/fiber/v3/middleware/session"
 	log "github.com/sirupsen/logrus"
 
 	"harbinger/internal/audit"
@@ -50,15 +51,15 @@ var tlsModes = []struct{ Value, Label string }{
 	{"true", "true — TLS + 인증서 검증"},
 }
 
-func layoutData(c *fiber.Ctx, m fiber.Map) fiber.Map {
+func layoutData(c fiber.Ctx, m fiber.Map) fiber.Map {
 	m["UserEmail"] = c.Locals("user_email")
 	m["UserRole"] = c.Locals("user_role")
-	m["CsrfToken"] = c.Locals("csrf_token")
+	m["CsrfToken"] = csrf.TokenFromContext(c)
 	return m
 }
 
 // ShowSettings 는 'GET /admin/settings' 입니다.
-func (h *Handler) ShowSettings(c *fiber.Ctx) error {
+func (h *Handler) ShowSettings(c fiber.Ctx) error {
 	ok, fail := flash.Pop(c, h.session)
 	h.mu.Lock()
 	tls := h.cfg.Repository.TLS
@@ -75,7 +76,7 @@ func (h *Handler) ShowSettings(c *fiber.Ctx) error {
 }
 
 // SaveSettings 는 'POST /admin/settings' 입니다. 바뀐 항목만 저장하고 항목마다 감사 로그를 남깁니다.
-func (h *Handler) SaveSettings(c *fiber.Ctx) error {
+func (h *Handler) SaveSettings(c fiber.Ctx) error {
 	userID, _ := c.Locals("user_id").(uint64)
 
 	input := map[string]string{}
@@ -98,7 +99,7 @@ func (h *Handler) SaveSettings(c *fiber.Ctx) error {
 	}
 	if err != nil {
 		flash.Error(c, h.session, "저장 실패: "+err.Error())
-		return c.Redirect("/admin/settings")
+		return c.Redirect().To("/admin/settings")
 	}
 
 	restart := false
@@ -110,7 +111,7 @@ func (h *Handler) SaveSettings(c *fiber.Ctx) error {
 	newTLS := strings.TrimSpace(c.FormValue("db_tls"))
 	if !config.ValidTLSMode(newTLS) {
 		flash.Error(c, h.session, "메타DB TLS 값이 올바르지 않습니다")
-		return c.Redirect("/admin/settings")
+		return c.Redirect().To("/admin/settings")
 	}
 	h.mu.Lock()
 	oldTLS := h.cfg.Repository.TLS
@@ -121,7 +122,7 @@ func (h *Handler) SaveSettings(c *fiber.Ctx) error {
 			h.mu.Unlock()
 			log.Errorf("설정 파일 갱신 실패 (db_tls): %v", err)
 			flash.Error(c, h.session, "메타DB TLS 저장 실패: 설정 파일을 쓰지 못했습니다(서버 로그 확인)")
-			return c.Redirect("/admin/settings")
+			return c.Redirect().To("/admin/settings")
 		}
 		h.cfg = &next
 		changes = append(changes, settings.Change{Key: "db_tls", Old: oldTLS, New: newTLS, Restart: true})
@@ -138,7 +139,7 @@ func (h *Handler) SaveSettings(c *fiber.Ctx) error {
 	default:
 		flash.Success(c, h.session, fmt.Sprintf("%d개 항목을 저장하고 바로 적용했습니다.", len(changes)))
 	}
-	return c.Redirect("/admin/settings")
+	return c.Redirect().To("/admin/settings")
 }
 
 var datePattern = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
@@ -147,7 +148,7 @@ var datePattern = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
 const auditLimit = 300
 
 // ShowAudit 은 'GET /admin/audit' — 감사 로그 조회(행위 · 이메일 · 기간 필터, 최근 300건).
-func (h *Handler) ShowAudit(c *fiber.Ctx) error {
+func (h *Handler) ShowAudit(c fiber.Ctx) error {
 	f := audit.Filter{
 		Action: c.Query("action"),
 		Email:  strings.TrimSpace(c.Query("email")),

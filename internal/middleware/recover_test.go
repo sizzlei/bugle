@@ -6,9 +6,10 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
-	"github.com/gofiber/fiber/v2"
-	"github.com/gofiber/fiber/v2/middleware/session"
+	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/middleware/session"
 	log "github.com/sirupsen/logrus"
 	logtest "github.com/sirupsen/logrus/hooks/test"
 )
@@ -18,15 +19,15 @@ import (
 func newTestApp(errorHandler fiber.ErrorHandler) *fiber.App {
 	app := fiber.New(fiber.Config{ErrorHandler: errorHandler})
 	app.Use(Recover())
-	app.Get("/panic", func(c *fiber.Ctx) error {
+	app.Get("/panic", func(c fiber.Ctx) error {
 		// 세션 조회 에러를 무시한 핸들러(sess, _ := store.Get(c))가 DB 장애 때 겪는 상태와 같습니다.
 		var sess *session.Session
 		sess.Get("flash_success")
 		return nil
 	})
-	app.Get("/fail", func(*fiber.Ctx) error { return errors.New("템플릿 렌더 실패") })
-	app.Get("/forbidden", func(*fiber.Ctx) error { return fiber.ErrForbidden })
-	app.Get("/ok", func(c *fiber.Ctx) error { return c.SendString("ok") })
+	app.Get("/fail", func(fiber.Ctx) error { return errors.New("템플릿 렌더 실패") })
+	app.Get("/forbidden", func(fiber.Ctx) error { return fiber.ErrForbidden })
+	app.Get("/ok", func(c fiber.Ctx) error { return c.SendString("ok") })
 	return app
 }
 
@@ -38,7 +39,7 @@ type result struct {
 
 func get(t *testing.T, app *fiber.App, path string) result {
 	t.Helper()
-	resp, err := app.Test(httptest.NewRequest(fiber.MethodGet, path, nil), 5000)
+	resp, err := app.Test(httptest.NewRequest(fiber.MethodGet, path, nil), fiber.TestConfig{Timeout: 5 * time.Second})
 	if err != nil {
 		t.Fatalf("GET %s 실패: %v", path, err)
 	}

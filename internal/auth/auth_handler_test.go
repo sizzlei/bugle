@@ -7,27 +7,29 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
-	"github.com/gofiber/fiber/v2"
-	"github.com/gofiber/fiber/v2/middleware/session"
-	"github.com/gofiber/template/html/v2"
+	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/middleware/session"
+	"github.com/gofiber/template/html/v3"
 )
 
 // TestHandleShowSetupOTP_AfterWrongCode 는 OTP 등록 코드를 틀린 직후(flash_error 가
 // 세션에 남은 상태) 등록 화면을 다시 열어도 서버가 패닉하지 않는지 확인합니다.
 //
-// Fiber v2 의 Session.Save() 는 저장 뒤 세션 객체를 풀에 반납합니다. 예전 핸들러는
+// Fiber v2 의 Session.Save() 는 저장 뒤 세션 객체를 풀에 반납했습니다. 예전 핸들러는
 // 같은 요청에서 Save 를 두 번 호출해, 두 번째 호출이 반납된 객체의 nil 설정을
 // 참조하며 패닉했고 recover 가 없어 서버 프로세스가 종료됐습니다.
+// v3 는 Save 가 반납하지 않고 핸들러의 defer sess.Release() 가 반납합니다 — 회귀 방지용으로 유지합니다.
 func TestHandleShowSetupOTP_AfterWrongCode(t *testing.T) {
-	store := session.New() // 메모리 저장소 — DB 불필요
+	store := session.NewStore() // 메모리 저장소 — DB 불필요
 	h := NewAuthHandler(&Service{}, store, nil)
 
 	app := fiber.New(fiber.Config{Views: html.New("../../web/views", ".html")})
 
 	// POST /auth/setup-otp 에서 코드를 틀렸을 때 남는 세션 상태를 그대로 만듭니다.
 	const wrongCodeMsg = "인증 코드가 올바르지 않습니다. 다시 시도해 주세요."
-	app.Get("/seed", func(c *fiber.Ctx) error {
+	app.Get("/seed", func(c fiber.Ctx) error {
 		sess, err := store.Get(c)
 		if err != nil {
 			return err
@@ -38,7 +40,7 @@ func TestHandleShowSetupOTP_AfterWrongCode(t *testing.T) {
 		return sess.Save()
 	})
 	app.Get("/auth/setup-otp", h.HandleShowSetupOTP)
-	app.Get("/peek", func(c *fiber.Ctx) error {
+	app.Get("/peek", func(c fiber.Ctx) error {
 		sess, err := store.Get(c)
 		if err != nil {
 			return err
@@ -89,7 +91,7 @@ func doRequest(t *testing.T, app *fiber.App, path string, cookies []*http.Cookie
 	for _, ck := range cookies {
 		req.AddCookie(ck)
 	}
-	resp, err := app.Test(req, 5000)
+	resp, err := app.Test(req, fiber.TestConfig{Timeout: 5 * time.Second})
 	if err != nil {
 		t.Fatalf("GET %s 실패: %v", path, err)
 	}
@@ -98,10 +100,10 @@ func doRequest(t *testing.T, app *fiber.App, path string, cookies []*http.Cookie
 
 // 본인 확인(등록 코드 · Slack)을 거치지 않은 세션은 OTP QR 을 받을 수 없어야 합니다.
 func TestHandleShowSetupOTP_RequiresVerification(t *testing.T) {
-	store := session.New()
+	store := session.NewStore()
 	h := NewAuthHandler(&Service{}, store, nil)
 	app := fiber.New()
-	app.Get("/seed", func(c *fiber.Ctx) error {
+	app.Get("/seed", func(c fiber.Ctx) error {
 		sess, err := store.Get(c)
 		if err != nil {
 			return err
@@ -113,7 +115,7 @@ func TestHandleShowSetupOTP_RequiresVerification(t *testing.T) {
 
 	cookies := doRequest(t, app, "/seed", nil).Cookies()
 	resp := doRequest(t, app, "/auth/setup-otp", cookies)
-	if resp.StatusCode != fiber.StatusFound || resp.Header.Get(fiber.HeaderLocation) != "/auth/verify" {
-		t.Fatalf("미확인 세션 = %d %q, want 302 /auth/verify", resp.StatusCode, resp.Header.Get(fiber.HeaderLocation))
+	if resp.StatusCode != fiber.StatusSeeOther || resp.Header.Get(fiber.HeaderLocation) != "/auth/verify" {
+		t.Fatalf("미확인 세션 = %d %q, want 303 /auth/verify", resp.StatusCode, resp.Header.Get(fiber.HeaderLocation))
 	}
 }

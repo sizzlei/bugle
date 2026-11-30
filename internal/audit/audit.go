@@ -8,7 +8,7 @@ package audit
 import (
 	"time"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 	"github.com/jmoiron/sqlx"
 	log "github.com/sirupsen/logrus"
 )
@@ -103,7 +103,7 @@ func (s *Store) Record(e Event) {
 
 // Log 는 요청 컨텍스트(로그인 사용자 · IP)를 채워 기록합니다.
 // 로그인 전 요청이면 actorEmail 로 행위자를 지정합니다.
-func (s *Store) Log(c *fiber.Ctx, action, targetType, targetID, detail string) {
+func (s *Store) Log(c fiber.Ctx, action, targetType, targetID, detail string) {
 	e := Event{Action: action, TargetType: targetType, TargetID: targetID, Detail: detail, IP: c.IP()}
 	if id, ok := c.Locals("user_id").(uint64); ok {
 		e.ActorID = id
@@ -115,7 +115,7 @@ func (s *Store) Log(c *fiber.Ctx, action, targetType, targetID, detail string) {
 }
 
 // LogAs 는 로그인 전 요청(로그인 · OTP)처럼 행위자를 직접 지정해 기록합니다.
-func (s *Store) LogAs(c *fiber.Ctx, actorID uint64, actorEmail, action, detail string) {
+func (s *Store) LogAs(c fiber.Ctx, actorID uint64, actorEmail, action, detail string) {
 	s.Record(Event{Action: action, TargetType: "USER", TargetID: idString(actorID), Detail: detail,
 		ActorID: actorID, ActorEmail: actorEmail, IP: c.IP()})
 }

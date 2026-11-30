@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 )
 
 // LocalsCSPNonce 는 요청별 CSP nonce 를 담는 Locals 키입니다.
@@ -22,7 +22,7 @@ const LocalsCSPNonce = "cspNonce"
 //   - Cache-Control: no-store (정적 자원 /public 제외)
 //   - hsts() 가 true(HTTPS 운영)면 Strict-Transport-Security
 func SecurityHeaders(hsts func() bool) fiber.Handler {
-	return func(c *fiber.Ctx) error {
+	return func(c fiber.Ctx) error {
 		nonce := newNonce()
 		c.Locals(LocalsCSPNonce, nonce)
 		c.Set("Content-Security-Policy", fmt.Sprintf(

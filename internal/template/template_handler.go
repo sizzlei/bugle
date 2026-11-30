@@ -5,8 +5,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/gofiber/fiber/v2"
-	"github.com/gofiber/fiber/v2/middleware/session" // (플래시 메시지용)
+	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/middleware/session" // (플래시 메시지용)
 	log "github.com/sirupsen/logrus"
 
 	"harbinger/internal/flash"
@@ -29,7 +29,7 @@ func NewTemplateHandler(service *Service, store *session.Store) *TemplateHandler
 
 // HandleShowTemplatePage 는 'GET /templates' — 템플릿 목록 + 검색.
 // 쿼리 파라미터: q=이름검색.
-func (h *TemplateHandler) HandleShowTemplatePage(c *fiber.Ctx) error {
+func (h *TemplateHandler) HandleShowTemplatePage(c fiber.Ctx) error {
 	// 1. 플래시 메시지 읽기 (세션을 못 읽으면 안내만 생략)
 	flashSuccess, flashError := flash.Pop(c, h.store)
 
@@ -58,14 +58,14 @@ func (h *TemplateHandler) HandleShowTemplatePage(c *fiber.Ctx) error {
 }
 
 // HandleCreateTemplate는 'POST /templates' 요청을 처리합니다.
-func (h *TemplateHandler) HandleCreateTemplate(c *fiber.Ctx) error {
+func (h *TemplateHandler) HandleCreateTemplate(c fiber.Ctx) error {
 	// 1. 폼 데이터 파싱
 	type templateForm struct {
 		TemplateName     string `form:"template_name"`
 		TemplateContents string `form:"template_contents"`
 	}
 	form := new(templateForm)
-	if err := c.BodyParser(form); err != nil {
+	if err := c.Bind().Body(form); err != nil {
 		return c.Status(fiber.StatusBadRequest).SendString("템플릿 폼 입력이 잘못되었습니다.")
 	}
 
@@ -84,12 +84,12 @@ func (h *TemplateHandler) HandleCreateTemplate(c *fiber.Ctx) error {
 		flash.Success(c, h.store, "템플릿이 성공적으로 생성되었습니다.")
 	}
 
-	return c.Redirect("/templates")
+	return c.Redirect().To("/templates")
 }
 
 // HandleShowEditTemplatePage는 'GET /templates/edit/:id' 요청을 처리합니다.
-func (h *TemplateHandler) HandleShowEditTemplatePage(c *fiber.Ctx) error {
-	id, err := c.ParamsInt("id")
+func (h *TemplateHandler) HandleShowEditTemplatePage(c fiber.Ctx) error {
+	id, err := strconv.Atoi(c.Params("id"))
 	if err != nil || id <= 0 {
 		return c.Status(400).SendString("유효하지 않은 ID입니다.")
 	}
@@ -116,8 +116,8 @@ func (h *TemplateHandler) HandleShowEditTemplatePage(c *fiber.Ctx) error {
 }
 
 // HandleUpdateTemplate는 'POST /templates/edit/:id' 요청을 처리합니다.
-func (h *TemplateHandler) HandleUpdateTemplate(c *fiber.Ctx) error {
-	id, err := c.ParamsInt("id")
+func (h *TemplateHandler) HandleUpdateTemplate(c fiber.Ctx) error {
+	id, err := strconv.Atoi(c.Params("id"))
 	if err != nil || id <= 0 {
 		return c.Status(400).SendString("유효하지 않은 ID입니다.")
 	}
@@ -128,7 +128,7 @@ func (h *TemplateHandler) HandleUpdateTemplate(c *fiber.Ctx) error {
 		TemplateContents string `form:"template_contents"`
 	}
 	form := new(templateForm)
-	if err := c.BodyParser(form); err != nil {
+	if err := c.Bind().Body(form); err != nil {
 		return c.Status(fiber.StatusBadRequest).SendString("템플릿 폼 입력이 잘못되었습니다.")
 	}
 
@@ -150,12 +150,12 @@ func (h *TemplateHandler) HandleUpdateTemplate(c *fiber.Ctx) error {
 		flash.Success(c, h.store, "템플릿(ID: "+strconv.Itoa(id)+")이 성공적으로 수정되었습니다.")
 	}
 	
-	return c.Redirect("/templates")
+	return c.Redirect().To("/templates")
 }
 
 // HandleDeleteTemplate는 'POST /templates/delete/:id' 요청을 처리합니다.
-func (h *TemplateHandler) HandleDeleteTemplate(c *fiber.Ctx) error {
-	id, err := c.ParamsInt("id")
+func (h *TemplateHandler) HandleDeleteTemplate(c fiber.Ctx) error {
+	id, err := strconv.Atoi(c.Params("id"))
 	if err != nil || id <= 0 {
 		return c.Status(400).SendString("유효하지 않은 ID입니다.")
 	}
@@ -174,5 +174,5 @@ func (h *TemplateHandler) HandleDeleteTemplate(c *fiber.Ctx) error {
 		flash.Success(c, h.store, "템플릿(ID: "+strconv.Itoa(id)+")이 성공적으로 삭제되었습니다.")
 	}
 
-	return c.Redirect("/templates")
+	return c.Redirect().To("/templates")
 }

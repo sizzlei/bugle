@@ -4,9 +4,11 @@
 // 실행해 DML 권한만 있는 서비스 계정(공통 설치 표준)으로는 1142(CREATE command denied)로 죽습니다.
 // 테이블은 Setup 이 migrations/0001_init.sql 로 만들므로 여기서는 DDL 없이 읽고 쓰기만 합니다.
 // 저장 형식(k · v · e = 만료 epoch 초, 0 은 만료 없음)은 gofiber/storage/mysql 과 같아 기존 세션 행과 호환됩니다.
+// Fiber v3 세션은 키를 "session:<ID>"(최대 51자, k varchar(64) 안)로 저장하므로 v2 시절 세션 행은 읽히지 않습니다 — 전환 후 한 번 다시 로그인합니다.
 package sessionstore
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"sync"
@@ -38,6 +40,11 @@ func New(db *sql.DB, gcInterval time.Duration) *Storage {
 
 // Get 은 키의 값을 돌려줍니다. 없거나 만료됐으면 (nil, nil).
 func (s *Storage) Get(key string) ([]byte, error) {
+	return s.GetWithContext(context.Background(), key)
+}
+
+// GetWithContext 는 Get 의 context 버전입니다(Fiber v3 Storage 인터페이스).
+func (s *Storage) GetWithContext(ctx context.Context, key string) ([]byte, error) {
 	if key == "" {
 		return nil, nil
 	}
@@ -45,7 +52,7 @@ func (s *Storage) Get(key string) ([]byte, error) {
 		value  []byte
 		expiry int64
 	)
-	err := s.db.QueryRow("SELECT v, e FROM fiber_sessions WHERE k = ?", key).Scan(&value, &expiry)
+	err := s.db.QueryRowContext(ctx, "SELECT v, e FROM fiber_sessions WHERE k = ?", key).Scan(&value, &expiry)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -60,6 +67,11 @@ func (s *Storage) Get(key string) ([]byte, error) {
 
 // Set 은 값을 저장합니다. exp 가 0 이면 만료 없음.
 func (s *Storage) Set(key string, value []byte, exp time.Duration) error {
+	return s.SetWithContext(context.Background(), key, value, exp)
+}
+
+// SetWithContext 는 Set 의 context 버전입니다.
+func (s *Storage) SetWithContext(ctx context.Context, key string, value []byte, exp time.Duration) error {
 	if key == "" || len(value) == 0 {
 		return nil
 	}
@@ -67,7 +79,7 @@ func (s *Storage) Set(key string, value []byte, exp time.Duration) error {
 	if exp != 0 {
 		expiry = time.Now().Add(exp).Unix()
 	}
-	_, err := s.db.Exec(
+	_, err := s.db.ExecContext(ctx,
 		"INSERT INTO fiber_sessions (k, v, e) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE v = VALUES(v), e = VALUES(e)",
 		key, value, expiry)
 	return err
@@ -75,16 +87,26 @@ func (s *Storage) Set(key string, value []byte, exp time.Duration) error {
 
 // Delete 는 키를 지웁니다.
 func (s *Storage) Delete(key string) error {
+	return s.DeleteWithContext(context.Background(), key)
+}
+
+// DeleteWithContext 는 Delete 의 context 버전입니다.
+func (s *Storage) DeleteWithContext(ctx context.Context, key string) error {
 	if key == "" {
 		return nil
 	}
-	_, err := s.db.Exec("DELETE FROM fiber_sessions WHERE k = ?", key)
+	_, err := s.db.ExecContext(ctx, "DELETE FROM fiber_sessions WHERE k = ?", key)
 	return err
 }
 
 // Reset 은 모든 세션을 지웁니다(TRUNCATE 는 DDL 권한이 필요해 DELETE 사용).
 func (s *Storage) Reset() error {
-	_, err := s.db.Exec("DELETE FROM fiber_sessions")
+	return s.ResetWithContext(context.Background())
+}
+
+// ResetWithContext 는 Reset 의 context 버전입니다.
+func (s *Storage) ResetWithContext(ctx context.Context) error {
+	_, err := s.db.ExecContext(ctx, "DELETE FROM fiber_sessions")
 	return err
 }
 

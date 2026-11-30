@@ -5,15 +5,15 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 )
 
 func TestSecurityHeaders(t *testing.T) {
 	https := false
 	app := fiber.New()
 	app.Use(SecurityHeaders(func() bool { return https }))
-	app.Get("/page", func(c *fiber.Ctx) error { return c.SendString(c.Locals(LocalsCSPNonce).(string)) })
-	app.Get("/public/x.js", func(c *fiber.Ctx) error { return c.SendString("x") })
+	app.Get("/page", func(c fiber.Ctx) error { return c.SendString(c.Locals(LocalsCSPNonce).(string)) })
+	app.Get("/public/x.js", func(c fiber.Ctx) error { return c.SendString("x") })
 
 	resp, err := app.Test(httptest.NewRequest("GET", "/page", nil))
 	if err != nil {

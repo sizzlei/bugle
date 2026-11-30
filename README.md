@@ -124,7 +124,7 @@
 | 영역 | 사용 |
 |---|---|
 | 언어 | Go 1.26 |
-| 웹 | [Fiber v2](https://gofiber.io/) · html/template · HTMX |
+| 웹 | [Fiber v3](https://gofiber.io/) · html/template · HTMX |
 | UI | Argus CSS Framework 2.0.5(`web/public/vendor`, violet 테마 · 라이트 기본 · 사이드바 레이아웃) · Phosphor 아이콘 · Manrope / Noto Sans KR / JetBrains Mono — 모두 self-host |
 | DB | MySQL 8.x · [`sqlx`](https://github.com/jmoiron/sqlx) |
 | 보안 | CSRF · limiter(fiber) · CSP nonce · TOTP(`pquerna/otp`) · scrypt + AES-256-GCM(설정 파일 · 마스터 키 · 민감 컬럼) |
@@ -354,6 +354,7 @@ api.slack.com/apps → Create New App → **From an app manifest** → 파일 �
 - 로그인 문구는 계정 상태와 무관하게 같지만, OTP 를 등록한 활성 계정은 OTP 입력 화면으로 넘어가므로 화면 흐름으로는 활성 계정 여부를 알 수 있습니다(연속 실패 잠금 · 레이트리밋으로 대입 공격을 막음).
 - 레이트리밋은 인스턴스 메모리 기준입니다(여러 대로 띄우면 대수만큼 늘어남). 계정 잠금은 DB 기준이라 인스턴스와 무관합니다.
 - CSP `style-src` 에 `'unsafe-inline'` 이 있습니다(기존 화면의 style 속성). 스크립트는 nonce 로만 실행됩니다.
+- Fiber v3 전환 직후 기존 로그인 세션은 모두 끊깁니다(v3 세션은 `session:<ID>` 키로 저장해 v2 세션 행을 읽지 않음). 한 번 다시 로그인하면 되고, 남은 v2 행은 만료 시각에 GC 가 지웁니다.
 - 감사 로그는 자동으로 지우지 않습니다. 보관 기간이 필요하면 DBA 가 `created_at` 기준으로 정리합니다.
 
 ## 9. 보안
@@ -383,7 +384,7 @@ api.slack.com/apps → Create New App → **From an app manifest** → 파일 �
 | 컨테이너 | 양호 | non-root(uid 10001) · alpine · `.dockerignore` 로 설정 · secrets 제외 |
 | 클라우드 권한 | 해당 없음 | AWS 미사용 |
 | CI 점검 · Dependabot · SECURITY.md | 조치 | govulncheck(실패 조건) · gosec · dependabot.yml · [SECURITY.md](SECURITY.md) |
-| 의존성 취약점 | 조치 | fiber v2.52.16 · fasthttp v1.80.0 · klauspost/compress v1.20.5 · gofiber/utils v1.2.0 · x/crypto v0.59.0(Go 1.26), Dockerfile `golang:1.26-alpine`. Fiber v2 는 deprecated 안내가 나오지만 보안 패치를 따라가며 유지 |
+| 의존성 취약점 | 조치 | Fiber v3(v3.7.0) · template/html v3.1.1 · gofiber/utils/v2 로 전환(v2 deprecated 해소), x/crypto v0.59.0(Go 1.26), Dockerfile `golang:1.26-alpine`. fasthttp · klauspost/compress 는 `go mod tidy` 결과를 govulncheck 로 확인 |
 | 관리자 입력 외부 URL | 해당 없음 | OAuth · Webhook 등 관리자가 넣는 URL 설정이 없음 |
 
 암호화 방식:

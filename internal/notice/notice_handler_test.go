@@ -4,10 +4,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	_ "github.com/go-sql-driver/mysql"
-	"github.com/gofiber/fiber/v2"
-	"github.com/gofiber/fiber/v2/middleware/session"
+	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/middleware/session"
 	"github.com/jmoiron/sqlx"
 )
 
@@ -23,9 +24,9 @@ func TestHandleTestSendNotice_RedirectsToEditPage(t *testing.T) {
 	}
 	t.Cleanup(func() { db.Close() })
 
-	h := NewNoticeHandler(NewService(NewStore(db), nil, nil, nil), session.New())
+	h := NewNoticeHandler(NewService(NewStore(db), nil, nil, nil), session.NewStore())
 	app := fiber.New()
-	app.Use(func(c *fiber.Ctx) error { // AuthMiddleware 가 채우는 값
+	app.Use(func(c fiber.Ctx) error { // AuthMiddleware 가 채우는 값
 		c.Locals("user_email", "tester@example.com")
 		c.Locals("user_id", uint64(1))
 		c.Locals("user_role", "USERS")
@@ -47,12 +48,12 @@ func TestHandleTestSendNotice_RedirectsToEditPage(t *testing.T) {
 			if tc.referer != "" {
 				req.Header.Set("Referer", tc.referer)
 			}
-			resp, err := app.Test(req, 5000)
+			resp, err := app.Test(req, fiber.TestConfig{Timeout: 5 * time.Second})
 			if err != nil {
 				t.Fatal(err)
 			}
-			if resp.StatusCode != http.StatusFound {
-				t.Errorf("status = %d, want 302", resp.StatusCode)
+			if resp.StatusCode != http.StatusSeeOther {
+				t.Errorf("status = %d, want 303", resp.StatusCode)
 			}
 			if loc := resp.Header.Get("Location"); loc != "/notices/edit/5" {
 				t.Errorf("Location = %q, want /notices/edit/5", loc)

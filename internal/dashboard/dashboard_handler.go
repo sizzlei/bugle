@@ -1,8 +1,7 @@
 package dashboard
 
 import (
-	"github.com/gofiber/fiber/v2"
-	
+	"github.com/gofiber/fiber/v3"
 	log "github.com/sirupsen/logrus"
 )
 
@@ -19,7 +18,7 @@ func NewDashboardHandler(service *Service) *DashboardHandler {
 
 // HandleShowDashboard 는 'GET /dashboard' — 대시보드 페이지 (KPI/차트/타임라인/진행공지/퀵액션).
 // 활성 공지 목록 + 템플릿/그룹 카운트를 병렬 조회한 결과를 dashboard.html 에 렌더.
-func (h *DashboardHandler) HandleShowDashboard(c *fiber.Ctx) error {
+func (h *DashboardHandler) HandleShowDashboard(c fiber.Ctx) error {
 	userEmail := c.Locals("user_email").(string)
 	userRole := c.Locals("user_role").(string)
 	userID := c.Locals("user_id").(uint64)

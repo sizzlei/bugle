@@ -15,7 +15,8 @@ import (
 	"time"
 
 	"github.com/go-sql-driver/mysql"
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/middleware/static"
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 	"github.com/pquerna/otp"
@@ -92,7 +93,7 @@ func (handler *Handler) Result() *Result {
 // /setup, /setup/api/*, 정적 자산(/public), /health 만 노출합니다.
 func (handler *Handler) Register(app *fiber.App, publicDir string) {
 	app.Get("/health", handler.healthCheck)
-	app.Static("/public", publicDir)
+	app.Get("/public*", static.New(publicDir))
 
 	guarded := app.Group("/setup", handler.requireToken)
 	guarded.Get("/", handler.renderSetupPage)
@@ -101,7 +102,7 @@ func (handler *Handler) Register(app *fiber.App, publicDir string) {
 	guarded.Post("/api/otp", handler.confirmAdminOTP)
 
 	// 그 외 모든 경로 → Setup 안내 (라우트 누수 방지)
-	app.Use(func(ctx *fiber.Ctx) error {
+	app.Use(func(ctx fiber.Ctx) error {
 		return ctx.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{
 			"code":    "SETUP_INCOMPLETE",
 			"message": "Harbinger 가 Setup 모드입니다. 부팅 로그의 1회용 토큰으로 /setup?setup_token=<토큰> 에 접속해 초기 설정을 완료하세요.",
@@ -110,13 +111,13 @@ func (handler *Handler) Register(app *fiber.App, publicDir string) {
 }
 
 // healthCheck 는 Setup 모드에서도 응답합니다 — 컨테이너 헬스체크가 죽지 않도록.
-func (handler *Handler) healthCheck(ctx *fiber.Ctx) error {
+func (handler *Handler) healthCheck(ctx fiber.Ctx) error {
 	return ctx.JSON(fiber.Map{"status": "setup-pending", "message": "Harbinger 가 Setup 모드입니다."})
 }
 
 // requireToken 은 Setup 토큰 일치를 강제하는 미들웨어입니다.
 // 토큰은 ?setup_token=, X-Setup-Token 헤더, Authorization: Bearer 중 하나로 전달합니다.
-func (handler *Handler) requireToken(ctx *fiber.Ctx) error {
+func (handler *Handler) requireToken(ctx fiber.Ctx) error {
 	provided := ctx.Query("setup_token")
 	if provided == "" {
 		provided = ctx.Get("X-Setup-Token")
@@ -133,7 +134,7 @@ func (handler *Handler) requireToken(ctx *fiber.Ctx) error {
 }
 
 // renderSetupPage 는 web/views/setup.html 을 그대로 응답합니다(레이아웃 · 템플릿 처리 없음).
-func (handler *Handler) renderSetupPage(ctx *fiber.Ctx) error {
+func (handler *Handler) renderSetupPage(ctx fiber.Ctx) error {
 	body, err := os.ReadFile(filepath.Join(handler.viewsDir, "setup.html"))
 	if err != nil {
 		return jsonError(ctx, fiber.StatusInternalServerError, fmt.Sprintf("setup 화면 로드 실패: %v", err))
@@ -143,7 +144,7 @@ func (handler *Handler) renderSetupPage(ctx *fiber.Ctx) error {
 	return ctx.Send(body)
 }
 
-func jsonError(ctx *fiber.Ctx, status int, message string) error {
+func jsonError(ctx fiber.Ctx, status int, message string) error {
 	return ctx.Status(status).JSON(fiber.Map{"ok": false, "message": message})
 }
 
@@ -300,9 +301,9 @@ func (payload *setupPayload) clearInstallCredentials() {
 
 // testDatabaseConnection 은 설치 계정(있으면)과 서비스 계정으로 접속해 보고 DB 상태를 돌려줍니다.
 // DB 를 바꾸지 않습니다.
-func (handler *Handler) testDatabaseConnection(ctx *fiber.Ctx) error {
+func (handler *Handler) testDatabaseConnection(ctx fiber.Ctx) error {
 	var payload setupPayload
-	if err := ctx.BodyParser(&payload); err != nil {
+	if err := ctx.Bind().Body(&payload); err != nil {
 		return jsonError(ctx, fiber.StatusBadRequest, "요청 본문 파싱 실패")
 	}
 	defer payload.clearInstallCredentials()
@@ -468,9 +469,9 @@ func openDatabase(user, password string, payload setupPayload, install bool) (*s
 //  8. 관리자 TOTP 비밀키를 만들어 QR 을 돌려줌 → 2단계 confirmAdminOTP
 //
 // 같은 입력으로 다시 호출해도 됩니다(멱등) — 브라우저를 새로 고쳐 처음부터 해도 안전합니다.
-func (handler *Handler) finalizeSetup(ctx *fiber.Ctx) error {
+func (handler *Handler) finalizeSetup(ctx fiber.Ctx) error {
 	var payload setupPayload
-	if err := ctx.BodyParser(&payload); err != nil {
+	if err := ctx.Bind().Body(&payload); err != nil {
 		return jsonError(ctx, fiber.StatusBadRequest, "요청 본문 파싱 실패")
 	}
 	// 설치 계정은 이 요청 안에서만 씁니다 — 어떤 경로로 끝나든 메모리에서 지웁니다.
@@ -551,11 +552,11 @@ func (handler *Handler) finalizeSetup(ctx *fiber.Ctx) error {
 
 // confirmAdminOTP 는 설치 2단계입니다 — 관리자 OTP 코드를 확인해 등록하고 설정 파일을 써서 설치를 끝냅니다.
 // 끝나면 finalized 채널을 닫아 호출자가 재시작 없이 정상 모드로 넘어가게 합니다.
-func (handler *Handler) confirmAdminOTP(ctx *fiber.Ctx) error {
+func (handler *Handler) confirmAdminOTP(ctx fiber.Ctx) error {
 	var body struct {
 		Code string `json:"code"`
 	}
-	if err := ctx.BodyParser(&body); err != nil {
+	if err := ctx.Bind().Body(&body); err != nil {
 		return jsonError(ctx, fiber.StatusBadRequest, "요청 본문 파싱 실패")
 	}
 

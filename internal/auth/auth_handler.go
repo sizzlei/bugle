@@ -7,8 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gofiber/fiber/v2"
-	"github.com/gofiber/fiber/v2/middleware/session"
+	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/middleware/csrf"
+	"github.com/gofiber/fiber/v3/middleware/session"
 	log "github.com/sirupsen/logrus" // (logrus 표준 사용)
 
 	"harbinger/internal/audit"
@@ -43,7 +44,7 @@ const loginBlockedMessage = "로그인할 수 없습니다. 이메일을 확인�
 const lockedMessage = "인증 코드를 여러 번 잘못 입력해 계정이 잠겼습니다. 관리자에게 잠금 해제를 요청하세요."
 
 // renderLogin 은 로그인 화면을 오류 문구와 함께 다시 그립니다.
-func renderLogin(c *fiber.Ctx, msg string) error {
+func renderLogin(c fiber.Ctx, msg string) error {
 	return c.Render("login", fiber.Map{
 		"Title": "Harbinger | 로그인",
 		"Error": msg,
@@ -51,7 +52,7 @@ func renderLogin(c *fiber.Ctx, msg string) error {
 }
 
 // auditUser 는 로그인 전 단계(세션 Locals 가 없는 요청)에서 사용자 기준 감사 로그를 남깁니다.
-func (h *AuthHandler) auditUser(c *fiber.Ctx, user *User, email, action, detail string) {
+func (h *AuthHandler) auditUser(c fiber.Ctx, user *User, email, action, detail string) {
 	if h.audit == nil {
 		return
 	}
@@ -65,7 +66,7 @@ func (h *AuthHandler) auditUser(c *fiber.Ctx, user *User, email, action, detail 
 }
 
 // adminAudit 는 관리자 조작을 감사 로그에 남깁니다(행위자는 세션 Locals).
-func (h *AuthHandler) adminAudit(c *fiber.Ctx, action string, targetID uint64, detail string) {
+func (h *AuthHandler) adminAudit(c fiber.Ctx, action string, targetID uint64, detail string) {
 	if h.audit == nil {
 		return
 	}
@@ -73,7 +74,7 @@ func (h *AuthHandler) adminAudit(c *fiber.Ctx, action string, targetID uint64, d
 }
 
 // recordFailure 는 OTP · 인증 코드 실패를 계정에 누적하고, 잠기면 true 를 돌려줍니다.
-func (h *AuthHandler) recordFailure(c *fiber.Ctx, user *User, detail string) bool {
+func (h *AuthHandler) recordFailure(c fiber.Ctx, user *User, detail string) bool {
 	locked, err := h.service.RecordLoginFailure(user.ID)
 	if err != nil {
 		log.Errorf("로그인 실패 기록 실패 (%s): %v", user.Email, err)
@@ -89,7 +90,7 @@ func (h *AuthHandler) recordFailure(c *fiber.Ctx, user *User, detail string) boo
 
 // completeLogin 은 인증을 통과한 사용자를 로그인 상태로 만듭니다.
 // 세션 ID 를 새로 발급해(세션 고정 방지) 로그인 전 단계의 키를 지우고 로그인 키를 넣은 뒤 한 번만 저장합니다.
-func (h *AuthHandler) completeLogin(c *fiber.Ctx, sess *session.Session, user *User, detail string) error {
+func (h *AuthHandler) completeLogin(c fiber.Ctx, sess *session.Session, user *User, detail string) error {
 	if err := h.service.RecordLoginSuccess(user.ID); err != nil {
 		log.Warnf("로그인 성공 기록 실패 (%s): %v", user.Email, err)
 	}
@@ -110,7 +111,7 @@ func (h *AuthHandler) completeLogin(c *fiber.Ctx, sess *session.Session, user *U
 	}
 	setThemeCookie(c, user.ThemePref)
 	h.auditUser(c, user, user.Email, audit.ActionLoginSuccess, detail)
-	return c.Redirect("/dashboard")
+	return c.Redirect().To("/dashboard")
 }
 
 // preLoginKeys 는 로그인 전 단계에서만 쓰는 세션 키입니다(로그인 완료 시 지웁니다).
@@ -120,7 +121,7 @@ var preLoginKeys = []string{
 }
 
 // HandleShowRegisterPage 는 'GET /auth/register' — 회원가입 폼 페이지를 렌더합니다.
-func (h *AuthHandler) HandleShowRegisterPage(c *fiber.Ctx) error {
+func (h *AuthHandler) HandleShowRegisterPage(c fiber.Ctx) error {
 	return c.Render("register", fiber.Map{
 		"Title": "Harbinger | 회원가입",
 		// (에러는 POST 핸들러가 직접 전달하므로 FlashError 제거)
@@ -129,7 +130,7 @@ func (h *AuthHandler) HandleShowRegisterPage(c *fiber.Ctx) error {
 
 // setThemeCookie 는 사용자 테마 선호를 클라이언트가 즉시 읽을 수 있도록 쿠키에 저장합니다.
 // HttpOnly=false 로 설정하므로 JS(layout head 의 FOUC 방지 스크립트) 가 첫 페인트 전에 읽을 수 있습니다.
-func setThemeCookie(c *fiber.Ctx, theme string) {
+func setThemeCookie(c fiber.Ctx, theme string) {
 	if theme != "light" && theme != "dark" {
 		theme = "light"
 	}
@@ -145,7 +146,7 @@ func setThemeCookie(c *fiber.Ctx, theme string) {
 
 // clearThemeCookie 는 로그아웃 시 호출되어 테마 쿠키를 즉시 만료시킵니다.
 // (다른 사용자가 같은 브라우저로 로그인할 때 이전 사용자의 테마가 잔존하지 않도록)
-func clearThemeCookie(c *fiber.Ctx) {
+func clearThemeCookie(c fiber.Ctx) {
 	c.Cookie(&fiber.Cookie{
 		Name:     "harbinger_theme",
 		Value:    "",
@@ -158,12 +159,12 @@ func clearThemeCookie(c *fiber.Ctx) {
 
 // HandleSetThemePref 는 'POST /api/me/theme' 요청을 처리합니다 (테마 토글).
 // body: theme=light|dark
-func (h *AuthHandler) HandleSetThemePref(c *fiber.Ctx) error {
+func (h *AuthHandler) HandleSetThemePref(c fiber.Ctx) error {
 	type form struct {
 		Theme string `form:"theme"`
 	}
 	f := new(form)
-	if err := c.BodyParser(f); err != nil {
+	if err := c.Bind().Body(f); err != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "invalid input"})
 	}
 	if f.Theme != "light" && f.Theme != "dark" {
@@ -183,13 +184,14 @@ func (h *AuthHandler) HandleSetThemePref(c *fiber.Ctx) error {
 // 클라이언트 idle 모달의 [연장] 버튼 → POST /auth/extend.
 // AuthMiddleware 는 만료 연장을 1분 간격으로만 저장하므로, 버튼을 누르면 여기서 직접
 // 30분 연장 · 저장합니다 (화면의 "세션이 30분 연장되었습니다" 안내와 맞춤).
-func (h *AuthHandler) HandleExtendSession(c *fiber.Ctx) error {
+func (h *AuthHandler) HandleExtendSession(c fiber.Ctx) error {
 	sess, err := h.store.Get(c)
 	if err != nil {
 		log.Errorf("세션 가져오기 실패 (extend): %v", err)
 		return c.SendStatus(fiber.StatusUnauthorized)
 	}
-	sess.SetExpiry(sessionExtendMinutes * time.Minute)
+	defer sess.Release() // v3: 세션 객체를 풀에 돌려줌(자동 반환 없음)
+	sess.SetIdleTimeout(sessionExtendMinutes * time.Minute)
 	if err := sess.Save(); err != nil {
 		log.Errorf("세션 연장 저장 실패: %v", err)
 		return c.SendStatus(fiber.StatusInternalServerError)
@@ -201,7 +203,7 @@ func (h *AuthHandler) HandleExtendSession(c *fiber.Ctx) error {
 const sessionExtendMinutes = 30
 
 // HandleRegister (수정: 에러 발생 시 Render 사용)
-func (h *AuthHandler) HandleRegister(c *fiber.Ctx) error {
+func (h *AuthHandler) HandleRegister(c fiber.Ctx) error {
 	type registerForm struct {
 		UserName     string `form:"user_name"`
 		Email        string `form:"email"`
@@ -209,7 +211,7 @@ func (h *AuthHandler) HandleRegister(c *fiber.Ctx) error {
 	}
 	form := new(registerForm)
 
-	if err := c.BodyParser(form); err != nil {
+	if err := c.Bind().Body(form); err != nil {
 		log.Warnf("회원가입 폼 파싱 실패: %v", err)
 		return c.Status(fiber.StatusBadRequest).SendString("입력 값이 올바르지 않습니다.")
 	}
@@ -246,17 +248,17 @@ func (h *AuthHandler) HandleRegister(c *fiber.Ctx) error {
 
 	// Slack 본인 확인을 끈 환경은 관리자 승인 대기 안내로.
 	if !approved {
-		return c.Redirect("/auth/register/pending")
+		return c.Redirect().To("/auth/register/pending")
 	}
 
 	// (자동 승인 정책) 가입 즉시 활성화되므로 바로 로그인 페이지로 안내.
 	flash.Success(c, h.store, "가입이 완료되었습니다. 등록한 이메일로 로그인하세요.")
-	return c.Redirect("/auth/login")
+	return c.Redirect().To("/auth/login")
 }
 
 // HandleRegisterPending 은 'GET /auth/register/pending' — 관리자 승인 대기 안내.
 // Slack 본인 확인(slack_verify)을 끈 상태로 가입했거나 레거시 사용자(verify_yn=false)일 때 보입니다.
-func (h *AuthHandler) HandleRegisterPending(c *fiber.Ctx) error {
+func (h *AuthHandler) HandleRegisterPending(c fiber.Ctx) error {
 	return c.Render("register_pending", fiber.Map{
 		"Title": "Harbinger | 가입 신청 완료",
 	}, "layout")
@@ -264,7 +266,7 @@ func (h *AuthHandler) HandleRegisterPending(c *fiber.Ctx) error {
 
 // HandleShowLoginPage 는 'GET /auth/login' — 로그인 폼.
 // 가입 직후 redirect 로 들어온 flash_success/flash_error 토스트도 함께 노출.
-func (h *AuthHandler) HandleShowLoginPage(c *fiber.Ctx) error {
+func (h *AuthHandler) HandleShowLoginPage(c fiber.Ctx) error {
 	// 가입 직후 redirect로 들어온 flash_success 토스트 노출용
 	flashSuccess, flashError := flash.Pop(c, h.store)
 
@@ -281,12 +283,12 @@ func (h *AuthHandler) HandleShowLoginPage(c *fiber.Ctx) error {
 //   - StatusPendingVerification : 관리자 승인 대기 (자동승인 정책 도입 후엔 거의 발생 X)
 //   - StatusRequiresOtpSetup    : 최초 로그인 → OTP 등록 화면으로
 //   - StatusRequiresOtp         : 일반 로그인 → OTP 인증 화면으로
-func (h *AuthHandler) HandleLogin(c *fiber.Ctx) error {
+func (h *AuthHandler) HandleLogin(c fiber.Ctx) error {
 	type loginForm struct {
 		Email string `form:"email"`
 	}
 	form := new(loginForm)
-	if err := c.BodyParser(form); err != nil {
+	if err := c.Bind().Body(form); err != nil {
 		return c.Status(fiber.StatusBadRequest).SendString("입력 값이 올바르지 않습니다.")
 	}
 
@@ -300,6 +302,7 @@ func (h *AuthHandler) HandleLogin(c *fiber.Ctx) error {
 		log.Errorf("세션 가져오기 실패: %v", err)
 		return c.Status(fiber.StatusInternalServerError).SendString("세션 오류")
 	}
+	defer sess.Release() // v3: 세션 객체를 풀에 돌려줌(자동 반환 없음)
 
 	switch status {
 	case StatusUserNotFound, StatusDeactivated, StatusPendingVerification, StatusLocked:
@@ -330,7 +333,7 @@ func (h *AuthHandler) HandleLogin(c *fiber.Ctx) error {
 			log.Errorf("세션 저장 실패 (otp_setup): %v", err)
 			return c.Status(fiber.StatusInternalServerError).SendString("세션 저장 오류")
 		}
-		return c.Redirect(next)
+		return c.Redirect().To(next)
 
 	case StatusRequiresOtp:
 		sess.Set("otp_verify_email", user.Email)
@@ -338,7 +341,7 @@ func (h *AuthHandler) HandleLogin(c *fiber.Ctx) error {
 			log.Errorf("세션 저장 실패 (otp_verify): %v", err)
 			return c.Status(fiber.StatusInternalServerError).SendString("세션 저장 오류")
 		}
-		return c.Redirect("/auth/verify-otp")
+		return c.Redirect().To("/auth/verify-otp")
 
 	default:
 		return c.Status(fiber.StatusInternalServerError).SendString("알 수 없는 로그인 상태")
@@ -354,7 +357,7 @@ const slackResendInterval = 60 * time.Second
 const noEnrollCodeMessage = "등록 코드가 없거나 만료 · 무효가 되었습니다. 관리자에게 등록 코드를 요청하세요."
 
 // verifySession 은 본인 확인 단계의 세션 · 사용자를 읽습니다. 진행할 수 없으면 user 가 nil 입니다.
-func (h *AuthHandler) verifySession(c *fiber.Ctx) (*session.Session, *User, string) {
+func (h *AuthHandler) verifySession(c fiber.Ctx) (*session.Session, *User, string) {
 	sess, err := h.store.Get(c)
 	if err != nil {
 		return nil, nil, ""
@@ -381,14 +384,15 @@ func markVerified(sess *session.Session) error {
 
 // HandleShowVerify 는 'GET /auth/verify' — 관리자 등록 코드 입력 화면(Slack 이 켜져 있으면 Slack 인증 코드도).
 // 상태를 바꾸지 않습니다(Slack 코드 발송은 POST /auth/verify/slack-send).
-func (h *AuthHandler) HandleShowVerify(c *fiber.Ctx) error {
+func (h *AuthHandler) HandleShowVerify(c fiber.Ctx) error {
 	sess, user, email := h.verifySession(c)
+	defer sess.Release() // nil 이어도 안전
 	if sess == nil || user == nil {
 		if sess != nil && email != "" {
 			_ = sess.Destroy()
 			return renderLogin(c, loginBlockedMessage)
 		}
-		return c.Redirect("/auth/login")
+		return c.Redirect().To("/auth/login")
 	}
 	if v, _ := sess.Get("otp_setup_verified").(bool); v || !h.service.NeedsIdentityCheck(user) {
 		if !v {
@@ -396,7 +400,7 @@ func (h *AuthHandler) HandleShowVerify(c *fiber.Ctx) error {
 				return c.Status(fiber.StatusInternalServerError).SendString("세션 저장 오류")
 			}
 		}
-		return c.Redirect("/auth/setup-otp")
+		return c.Redirect().To("/auth/setup-otp")
 	}
 
 	errorMsg, _ := sess.Get("flash_error").(string)
@@ -428,14 +432,15 @@ func (h *AuthHandler) HandleShowVerify(c *fiber.Ctx) error {
 }
 
 // HandleProcessEnrollCode 는 'POST /auth/verify/code' — 관리자가 발급한 등록 코드를 확인합니다.
-func (h *AuthHandler) HandleProcessEnrollCode(c *fiber.Ctx) error {
+func (h *AuthHandler) HandleProcessEnrollCode(c fiber.Ctx) error {
 	sess, user, email := h.verifySession(c)
+	defer sess.Release() // nil 이어도 안전
 	if sess == nil || user == nil {
 		if sess != nil && email != "" {
 			_ = sess.Destroy()
 			return renderLogin(c, loginBlockedMessage)
 		}
-		return c.Redirect("/auth/login")
+		return c.Redirect().To("/auth/login")
 	}
 	ok, invalidated, err := h.service.VerifyEnrollCode(user, c.FormValue("enroll_code"))
 	if err != nil {
@@ -456,27 +461,28 @@ func (h *AuthHandler) HandleProcessEnrollCode(c *fiber.Ctx) error {
 			h.auditUser(c, user, email, audit.ActionEnrollCodeFail, "")
 		}
 		_ = sess.Save()
-		return c.Redirect("/auth/verify")
+		return c.Redirect().To("/auth/verify")
 	}
 	h.auditUser(c, user, email, audit.ActionEnrollCodeUse, "")
 	if err := markVerified(sess); err != nil {
 		return c.Status(fiber.StatusInternalServerError).SendString("세션 저장 오류")
 	}
-	return c.Redirect("/auth/setup-otp")
+	return c.Redirect().To("/auth/setup-otp")
 }
 
 // HandleSendSlackCode 는 'POST /auth/verify/slack-send' — Slack DM 으로 6자리 인증 코드를 보냅니다(60초 간격).
-func (h *AuthHandler) HandleSendSlackCode(c *fiber.Ctx) error {
+func (h *AuthHandler) HandleSendSlackCode(c fiber.Ctx) error {
 	sess, user, email := h.verifySession(c)
+	defer sess.Release() // nil 이어도 안전
 	if sess == nil || user == nil || !runtimeenv.SlackVerify() {
-		return c.Redirect("/auth/verify")
+		return c.Redirect().To("/auth/verify")
 	}
 	now := time.Now().Unix()
 	sentAt, _ := sess.Get("slack_code_sent_at").(int64)
 	if now-sentAt < int64(slackResendInterval.Seconds()) {
 		sess.Set("flash_error", "잠시 후 다시 요청하세요.")
 		_ = sess.Save()
-		return c.Redirect("/auth/verify")
+		return c.Redirect().To("/auth/verify")
 	}
 	code, err := h.service.SendSlackVerificationCode(email)
 	if err != nil {
@@ -492,22 +498,23 @@ func (h *AuthHandler) HandleSendSlackCode(c *fiber.Ctx) error {
 	if err := sess.Save(); err != nil {
 		return c.Status(fiber.StatusInternalServerError).SendString("세션 저장 오류")
 	}
-	return c.Redirect("/auth/verify")
+	return c.Redirect().To("/auth/verify")
 }
 
 // HandleProcessSlackCode 는 'POST /auth/verify/slack' — Slack 인증 코드를 확인합니다.
 // 틀리면 계정 실패 횟수에 함께 누적되고(잠금 대상), 코드당 5회를 넘기면 코드를 폐기합니다.
-func (h *AuthHandler) HandleProcessSlackCode(c *fiber.Ctx) error {
+func (h *AuthHandler) HandleProcessSlackCode(c fiber.Ctx) error {
 	sess, user, email := h.verifySession(c)
+	defer sess.Release() // nil 이어도 안전
 	if sess == nil || user == nil {
 		if sess != nil && email != "" {
 			_ = sess.Destroy()
 			return renderLogin(c, loginBlockedMessage)
 		}
-		return c.Redirect("/auth/login")
+		return c.Redirect().To("/auth/login")
 	}
 	if !runtimeenv.SlackVerify() {
-		return c.Redirect("/auth/verify")
+		return c.Redirect().To("/auth/verify")
 	}
 
 	hash, _ := sess.Get("slack_code_hash").(string)
@@ -519,7 +526,7 @@ func (h *AuthHandler) HandleProcessSlackCode(c *fiber.Ctx) error {
 		sess.Delete("slack_code_expires")
 		sess.Set("flash_error", "인증 코드가 없거나 만료되었습니다. 코드를 다시 받으세요.")
 		_ = sess.Save()
-		return c.Redirect("/auth/verify")
+		return c.Redirect().To("/auth/verify")
 	}
 
 	if !CodeMatches(hash, email, c.FormValue("code")) {
@@ -538,7 +545,7 @@ func (h *AuthHandler) HandleProcessSlackCode(c *fiber.Ctx) error {
 			sess.Set("flash_error", "인증 코드가 올바르지 않습니다.")
 		}
 		_ = sess.Save()
-		return c.Redirect("/auth/verify")
+		return c.Redirect().To("/auth/verify")
 	}
 
 	// Slack 확인으로 대신한 경우 남은 등록 코드도 지웁니다(1회용 의미 유지).
@@ -551,27 +558,28 @@ func (h *AuthHandler) HandleProcessSlackCode(c *fiber.Ctx) error {
 	if err := markVerified(sess); err != nil {
 		return c.Status(fiber.StatusInternalServerError).SendString("세션 저장 오류")
 	}
-	return c.Redirect("/auth/setup-otp")
+	return c.Redirect().To("/auth/setup-otp")
 }
 
 // HandleShowSetupOTP 는 'GET /auth/setup-otp' — TOTP 비밀키를 새로 생성해
 // QR 코드와 함께 화면에 표시. 비밀키는 세션에 임시 저장 후 검증 단계에서 확정.
-func (h *AuthHandler) HandleShowSetupOTP(c *fiber.Ctx) error {
+func (h *AuthHandler) HandleShowSetupOTP(c fiber.Ctx) error {
 	sess, err := h.store.Get(c)
 	if err != nil {
 		log.Errorf("세션 가져오기 실패 (setup-otp): %v", err)
-		return c.Redirect("/auth/login")
+		return c.Redirect().To("/auth/login")
 	}
+	defer sess.Release() // v3: 세션 객체를 풀에 돌려줌(자동 반환 없음)
 
 	emailInterface := sess.Get("otp_setup_email")
 	if emailInterface == nil {
 		log.Warn("'otp_setup_email' 세션 값이 없습니다.")
-		return c.Redirect("/auth/login")
+		return c.Redirect().To("/auth/login")
 	}
 	email := emailInterface.(string)
 	if v, _ := sess.Get("otp_setup_verified").(bool); !v {
 		// 본인 확인을 거치지 않은 세션은 QR 을 받을 수 없습니다.
-		return c.Redirect("/auth/verify")
+		return c.Redirect().To("/auth/verify")
 	}
 
 	// flash_error 는 지우기만 하고, 아래 otp_setup_secret 과 함께 한 번에 저장합니다.
@@ -588,8 +596,8 @@ func (h *AuthHandler) HandleShowSetupOTP(c *fiber.Ctx) error {
 		return renderLogin(c, "OTP 생성에 실패했습니다.")
 	}
 
-	// Fiber v2 의 Session.Save() 는 세션 객체를 풀에 반납하므로 한 요청에서 한 번만 호출합니다.
-	// (두 번 호출하면 두 번째에서 nil 포인터 패닉 → 서버 프로세스 종료)
+	// 한 요청에서 Save 는 한 번만 호출합니다(v2 는 Save 가 세션을 풀에 반납해 두 번째 호출이 패닉했음.
+	// v3 는 반납하지 않고 위 defer sess.Release() 가 반납하지만, 저장 횟수를 줄이려 같은 규칙을 유지합니다).
 	sess.Set("otp_setup_secret", dbSecretKey)
 	if err := sess.Save(); err != nil {
 		log.Errorf("세션 저장 실패 (otp_setup_secret): %v", err)
@@ -604,20 +612,21 @@ func (h *AuthHandler) HandleShowSetupOTP(c *fiber.Ctx) error {
 	}, "layout")
 }
 
-func (h *AuthHandler) HandleProcessSetupOTP(c *fiber.Ctx) error {
+func (h *AuthHandler) HandleProcessSetupOTP(c fiber.Ctx) error {
 	type otpForm struct {
 		OtpToken string `form:"otp_token"`
 	}
 	form := new(otpForm)
-	if err := c.BodyParser(form); err != nil {
+	if err := c.Bind().Body(form); err != nil {
 		return c.Status(fiber.StatusBadRequest).SendString("입력 값이 올바르지 않습니다.")
 	}
 
 	sess, err := h.store.Get(c)
 	if err != nil {
 		log.Errorf("세션 가져오기 실패 (process-setup-otp): %v", err)
-		return c.Redirect("/auth/login")
+		return c.Redirect().To("/auth/login")
 	}
+	defer sess.Release() // v3: 세션 객체를 풀에 돌려줌(자동 반환 없음)
 
 	email := sess.Get("otp_setup_email")
 	secret := sess.Get("otp_setup_secret")
@@ -625,7 +634,7 @@ func (h *AuthHandler) HandleProcessSetupOTP(c *fiber.Ctx) error {
 
 	if email == nil || secret == nil || !verified {
 		log.Warn("OTP 등록 세션 값이 없습니다. (email · secret · 본인 확인 누락)")
-		return c.Redirect("/auth/login")
+		return c.Redirect().To("/auth/login")
 	}
 	emailStr := email.(string)
 	secretStr := secret.(string)
@@ -646,7 +655,7 @@ func (h *AuthHandler) HandleProcessSetupOTP(c *fiber.Ctx) error {
 		if err := sess.Save(); err != nil {
 			log.Errorf("플래시 에러 저장 실패: %v", err)
 		}
-		return c.Redirect("/auth/setup-otp")
+		return c.Redirect().To("/auth/setup-otp")
 	}
 
 	if err := h.service.FinalizeOTPSetup(emailStr, secretStr); err != nil {
@@ -663,17 +672,18 @@ func (h *AuthHandler) HandleProcessSetupOTP(c *fiber.Ctx) error {
 // HandleProcessSetupOTP 정의는 위 함수 (HandleShowSetupOTP 다음) 입니다.
 
 // HandleShowVerifyOTP 는 'GET /auth/verify-otp' — 등록된 OTP 사용자의 6자리 코드 입력 폼.
-func (h *AuthHandler) HandleShowVerifyOTP(c *fiber.Ctx) error {
+func (h *AuthHandler) HandleShowVerifyOTP(c fiber.Ctx) error {
 	sess, err := h.store.Get(c)
 	if err != nil {
 		log.Errorf("세션 가져오기 실패 (show-verify-otp): %v", err)
-		return c.Redirect("/auth/login")
+		return c.Redirect().To("/auth/login")
 	}
+	defer sess.Release() // v3: 세션 객체를 풀에 돌려줌(자동 반환 없음)
 
 	emailInterface := sess.Get("otp_verify_email")
 	if emailInterface == nil {
 		log.Warn("'otp_verify_email' 세션 값이 없습니다.")
-		return c.Redirect("/auth/login")
+		return c.Redirect().To("/auth/login")
 	}
 	email := emailInterface.(string)
 
@@ -697,32 +707,33 @@ func (h *AuthHandler) HandleShowVerifyOTP(c *fiber.Ctx) error {
 // HandleProcessVerifyOTP 는 'POST /auth/verify-otp' — 입력 코드를 DB 에 저장된
 // otp_code 와 검증. 통과 시 logged_in_email/user_id/user_name/privileges_type 을 세션에
 // 저장하고, theme_pref 를 쿠키로 발급한 뒤 대시보드로 redirect.
-func (h *AuthHandler) HandleProcessVerifyOTP(c *fiber.Ctx) error {
+func (h *AuthHandler) HandleProcessVerifyOTP(c fiber.Ctx) error {
 	type otpForm struct {
 		OtpToken string `form:"otp_token"`
 	}
 	form := new(otpForm)
-	if err := c.BodyParser(form); err != nil {
+	if err := c.Bind().Body(form); err != nil {
 		return c.Status(fiber.StatusBadRequest).SendString("입력 값이 올바르지 않습니다.")
 	}
 
 	sess, err := h.store.Get(c)
 	if err != nil {
 		log.Errorf("세션 가져오기 실패 (process-verify-otp): %v", err)
-		return c.Redirect("/auth/login")
+		return c.Redirect().To("/auth/login")
 	}
+	defer sess.Release() // v3: 세션 객체를 풀에 돌려줌(자동 반환 없음)
 
 	email := sess.Get("otp_verify_email")
 	if email == nil {
 		log.Warn("OTP 인증 세션 값이 없습니다. (email 누락)")
-		return c.Redirect("/auth/login")
+		return c.Redirect().To("/auth/login")
 	}
 	emailStr := email.(string)
 
 	user, err := h.service.store.GetUserByEmail(emailStr)
 	if user == nil || err != nil || user.OtpCode == nil {
 		log.Errorf("OTP 인증 중 사용자/OTP코드를 찾을 수 없음: %s", emailStr)
-		return c.Redirect("/auth/login")
+		return c.Redirect().To("/auth/login")
 	}
 	if !user.CanLogin() {
 		sess.Destroy()
@@ -739,7 +750,7 @@ func (h *AuthHandler) HandleProcessVerifyOTP(c *fiber.Ctx) error {
 		if err := sess.Save(); err != nil {
 			log.Errorf("플래시 에러 저장 실패: %v", err)
 		}
-		return c.Redirect("/auth/verify-otp")
+		return c.Redirect().To("/auth/verify-otp")
 	}
 
 	log.Infof("일반 OTP 인증 및 로그인 성공: %s", emailStr)
@@ -748,12 +759,13 @@ func (h *AuthHandler) HandleProcessVerifyOTP(c *fiber.Ctx) error {
 
 // HandleLogout 은 'POST /auth/logout' — 서버 세션 파기 + 테마 쿠키 클리어.
 // 상태를 바꾸는 요청이므로 GET 으로 받지 않습니다(CSRF 토큰 필요).
-func (h *AuthHandler) HandleLogout(c *fiber.Ctx) error {
+func (h *AuthHandler) HandleLogout(c fiber.Ctx) error {
 	sess, err := h.store.Get(c)
 	if err != nil {
 		log.Errorf("로그아웃: 세션 가져오기 실패: %v", err)
-		return c.Redirect("/auth/login")
+		return c.Redirect().To("/auth/login")
 	}
+	defer sess.Release() // v3: 세션 객체를 풀에 돌려줌(자동 반환 없음)
 	if h.audit != nil {
 		h.audit.Log(c, audit.ActionLogout, "", "", "")
 	}
@@ -762,7 +774,7 @@ func (h *AuthHandler) HandleLogout(c *fiber.Ctx) error {
 		return c.Status(500).SendString("로그아웃 처리 중 오류 발생")
 	}
 	clearThemeCookie(c)
-	return c.Redirect("/auth/login")
+	return c.Redirect().To("/auth/login")
 }
 
 // --- 관리자 기능 ---
@@ -770,7 +782,7 @@ func (h *AuthHandler) HandleLogout(c *fiber.Ctx) error {
 // adminUsersRedirect 는 관리자 사용자 조작 후 돌아갈 경로를 만듭니다.
 // tab 쿼리를 붙여 리다이렉트 후에도 조작한 탭이 열린 상태를 유지합니다.
 // (tab 값은 화이트리스트로 제한 — 사용자 입력이 Location 헤더에 그대로 들어가지 않게 함)
-func adminUsersRedirect(c *fiber.Ctx) string {
+func adminUsersRedirect(c fiber.Ctx) string {
 	if c.Query("tab") == "pending" {
 		return "/admin/users?tab=pending"
 	}
@@ -779,7 +791,7 @@ func adminUsersRedirect(c *fiber.Ctx) string {
 
 // HandleShowAdminPage 는 'GET /admin/users' — 승인 대기/승인된 사용자 목록 페이지.
 // AdminOnlyMiddleware 가 ADMIN 권한을 강제합니다.
-func (h *AuthHandler) HandleShowAdminPage(c *fiber.Ctx) error {
+func (h *AuthHandler) HandleShowAdminPage(c fiber.Ctx) error {
 	// 1. 플래시 메시지 읽기 (세션을 못 읽으면 안내만 생략)
 	flashSuccess, flashError := flash.Pop(c, h.store)
 
@@ -805,7 +817,7 @@ func (h *AuthHandler) HandleShowAdminPage(c *fiber.Ctx) error {
 		"VerifiedUsers":  data.VerifiedUsers,  // 승인된 사용자 목록
 		"ResourceCounts": data.ResourceCounts, // 사용자 ID → 소유 리소스 건수
 		"ActiveTab":      c.Query("tab"),      // "verified" 면 승인된 사용자 탭을 열어둠
-		"CsrfToken":      c.Locals("csrf_token"),
+		"CsrfToken":      csrf.TokenFromContext(c),
 		"FlashSuccess":   flashSuccess,
 		"FlashError":     flashError,
 	}, "layout")
@@ -813,7 +825,7 @@ func (h *AuthHandler) HandleShowAdminPage(c *fiber.Ctx) error {
 
 // setAdminFlash 는 관리자 조작 결과를 플래시 메시지로 기록합니다.
 // ErrNoChange(이미 그 상태임)는 실패가 아니므로 안내(success) 로 분류합니다.
-func (h *AuthHandler) setAdminFlash(c *fiber.Ctx, err error, action, successMsg string) {
+func (h *AuthHandler) setAdminFlash(c fiber.Ctx, err error, action, successMsg string) {
 	switch {
 	case err == nil:
 		flash.Success(c, h.store, successMsg)
@@ -827,8 +839,8 @@ func (h *AuthHandler) setAdminFlash(c *fiber.Ctx, err error, action, successMsg 
 }
 
 // adminTargetID 는 URL 파라미터 :id 를 사용자 ID 로 파싱합니다.
-func adminTargetID(c *fiber.Ctx) (uint64, error) {
-	id, err := c.ParamsInt("id")
+func adminTargetID(c fiber.Ctx) (uint64, error) {
+	id, err := strconv.Atoi(c.Params("id"))
 	if err != nil || id <= 0 {
 		return 0, fmt.Errorf("유효하지 않은 사용자 ID입니다")
 	}
@@ -837,7 +849,7 @@ func adminTargetID(c *fiber.Ctx) (uint64, error) {
 
 // HandleApproveUser 는 'POST /admin/approve/:id' — 승인 대기 사용자를 활성화 (verify_yn=true).
 // 자동승인 정책 도입 후엔 거의 호출되지 않지만 레거시 사용자가 있을 때를 위해 유지.
-func (h *AuthHandler) HandleApproveUser(c *fiber.Ctx) error {
+func (h *AuthHandler) HandleApproveUser(c fiber.Ctx) error {
 	targetID, err := adminTargetID(c)
 	if err != nil {
 		return c.Status(400).SendString(err.Error())
@@ -853,17 +865,17 @@ func (h *AuthHandler) HandleApproveUser(c *fiber.Ctx) error {
 	h.setAdminFlash(c, err, "승인",
 		"사용자(ID: "+strconv.FormatUint(targetID, 10)+")가 성공적으로 승인되었습니다.")
 
-	return c.Redirect("/admin/users")
+	return c.Redirect().To("/admin/users")
 }
 
 // HandleChangePrivilege 는 'POST /admin/privilege' — 사용자 권한을 ADMIN/USERS 로 변경.
-func (h *AuthHandler) HandleChangePrivilege(c *fiber.Ctx) error {
+func (h *AuthHandler) HandleChangePrivilege(c fiber.Ctx) error {
 	type privilegeForm struct {
 		UserID  uint64 `form:"user_id"`
 		NewRole string `form:"new_role"`
 	}
 	form := new(privilegeForm)
-	if err := c.BodyParser(form); err != nil {
+	if err := c.Bind().Body(form); err != nil {
 		return c.Status(400).SendString("권한 변경 폼 입력이 잘못되었습니다.")
 	}
 
@@ -877,22 +889,22 @@ func (h *AuthHandler) HandleChangePrivilege(c *fiber.Ctx) error {
 	h.setAdminFlash(c, err, "권한 변경",
 		"사용자(ID: "+strconv.FormatUint(form.UserID, 10)+")의 권한이 "+form.NewRole+"(으)로 변경되었습니다.")
 
-	return c.Redirect(adminUsersRedirect(c))
+	return c.Redirect().To(adminUsersRedirect(c))
 }
 
 // HandleDeactivateUser 는 'POST /admin/users/deactivate/:id' — 계정을 비활성화합니다.
 // 로그인만 차단되며 사용자 row 와 등록한 공지/템플릿/봇/채널은 그대로 보존됩니다.
 // (등록된 공지는 스케줄대로 계속 발송됩니다)
-func (h *AuthHandler) HandleDeactivateUser(c *fiber.Ctx) error {
+func (h *AuthHandler) HandleDeactivateUser(c fiber.Ctx) error {
 	return h.handleSetActive(c, false)
 }
 
 // HandleActivateUser 는 'POST /admin/users/activate/:id' — 비활성 계정을 다시 활성화합니다.
-func (h *AuthHandler) HandleActivateUser(c *fiber.Ctx) error {
+func (h *AuthHandler) HandleActivateUser(c fiber.Ctx) error {
 	return h.handleSetActive(c, true)
 }
 
-func (h *AuthHandler) handleSetActive(c *fiber.Ctx, active bool) error {
+func (h *AuthHandler) handleSetActive(c fiber.Ctx, active bool) error {
 	targetID, err := adminTargetID(c)
 	if err != nil {
 		return c.Status(400).SendString(err.Error())
@@ -917,13 +929,13 @@ func (h *AuthHandler) handleSetActive(c *fiber.Ctx, active bool) error {
 	h.setAdminFlash(c, err, action,
 		"사용자(ID: "+strconv.FormatUint(targetID, 10)+") 계정을 "+action+"했습니다.")
 
-	return c.Redirect(adminUsersRedirect(c))
+	return c.Redirect().To(adminUsersRedirect(c))
 }
 
 // HandleDeleteUser 는 'POST /admin/users/delete/:id' — 사용자 계정을 삭제합니다.
 // 실제 동작은 row DELETE 가 아닌 익명화입니다 (Service.DeleteUser 주석 참고).
 // '비활성 상태 + 본인 아님' 조건은 서비스가 검증합니다.
-func (h *AuthHandler) HandleDeleteUser(c *fiber.Ctx) error {
+func (h *AuthHandler) HandleDeleteUser(c fiber.Ctx) error {
 	targetID, err := adminTargetID(c)
 	if err != nil {
 		return c.Status(400).SendString(err.Error())
@@ -945,11 +957,11 @@ func (h *AuthHandler) HandleDeleteUser(c *fiber.Ctx) error {
 	}
 	h.setAdminFlash(c, err, "계정 삭제", msg)
 
-	return c.Redirect(adminUsersRedirect(c))
+	return c.Redirect().To(adminUsersRedirect(c))
 }
 
 // HandleUnlockUser 는 'POST /admin/users/unlock/:id' — 연속 실패로 잠긴 계정을 풉니다.
-func (h *AuthHandler) HandleUnlockUser(c *fiber.Ctx) error {
+func (h *AuthHandler) HandleUnlockUser(c fiber.Ctx) error {
 	targetID, err := adminTargetID(c)
 	if err != nil {
 		return c.Status(400).SendString(err.Error())
@@ -966,11 +978,11 @@ func (h *AuthHandler) HandleUnlockUser(c *fiber.Ctx) error {
 		name = target.Email
 	}
 	h.setAdminFlash(c, err, "잠금 해제", "사용자("+name+")의 로그인 잠금을 해제했습니다.")
-	return c.Redirect(adminUsersRedirect(c))
+	return c.Redirect().To(adminUsersRedirect(c))
 }
 
 // renderEnrollCode 는 발급한 등록 코드를 한 번만 보여 주는 화면입니다(리다이렉트 · 플래시 · 세션에 남기지 않음).
-func (h *AuthHandler) renderEnrollCode(c *fiber.Ctx, target *User, code, reason string) error {
+func (h *AuthHandler) renderEnrollCode(c fiber.Ctx, target *User, code, reason string) error {
 	c.Set(fiber.HeaderCacheControl, "no-store")
 	return c.Render("admin_enroll_code", fiber.Map{
 		"Title":     "Harbinger | 등록 코드 발급",
@@ -986,7 +998,7 @@ func (h *AuthHandler) renderEnrollCode(c *fiber.Ctx, target *User, code, reason 
 
 // HandleResetUserOTP 는 'POST /admin/users/otp-reset/:id' — OTP 를 초기화하고 1회용 등록 코드를 발급합니다(기기 분실 등).
 // 다음 로그인에 등록 코드(또는 Slack 인증 코드)로 본인 확인 후 OTP 를 다시 등록합니다. 잠금도 함께 풉니다.
-func (h *AuthHandler) HandleResetUserOTP(c *fiber.Ctx) error {
+func (h *AuthHandler) HandleResetUserOTP(c fiber.Ctx) error {
 	targetID, err := adminTargetID(c)
 	if err != nil {
 		return c.Status(400).SendString(err.Error())
@@ -997,7 +1009,7 @@ func (h *AuthHandler) HandleResetUserOTP(c *fiber.Ctx) error {
 	target, code, err := h.service.ResetUserOTP(adminRole, adminID, targetID)
 	if err != nil {
 		h.setAdminFlash(c, err, "OTP 초기화", "")
-		return c.Redirect(adminUsersRedirect(c))
+		return c.Redirect().To(adminUsersRedirect(c))
 	}
 	h.adminAudit(c, audit.ActionUserOTPReset, targetID, "")
 	h.adminAudit(c, audit.ActionEnrollCodeIssue, targetID, "OTP 초기화")
@@ -1005,7 +1017,7 @@ func (h *AuthHandler) HandleResetUserOTP(c *fiber.Ctx) error {
 }
 
 // HandleIssueEnrollCode 는 'POST /admin/users/enroll-code/:id' — OTP 미등록 계정에 등록 코드를 발급 · 재발급합니다.
-func (h *AuthHandler) HandleIssueEnrollCode(c *fiber.Ctx) error {
+func (h *AuthHandler) HandleIssueEnrollCode(c fiber.Ctx) error {
 	targetID, err := adminTargetID(c)
 	if err != nil {
 		return c.Status(400).SendString(err.Error())
@@ -1017,7 +1029,7 @@ func (h *AuthHandler) HandleIssueEnrollCode(c *fiber.Ctx) error {
 	target, code, err := h.service.IssueEnrollCode(adminRole, adminID, targetID)
 	if err != nil {
 		h.setAdminFlash(c, err, "등록 코드 발급", "")
-		return c.Redirect(adminUsersRedirect(c))
+		return c.Redirect().To(adminUsersRedirect(c))
 	}
 	if target.EnrollCode != nil {
 		reissue = true
