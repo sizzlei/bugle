@@ -27,6 +27,7 @@
                 <button type="button" id="formatJsonBtnEdit" class="ag-btn ag-btn--sm ag-btn--ghost"><i class="ph ph-brackets-curly"></i>JSON 정렬</button>
             </div>
             <textarea class="ag-code" id="template_contents" name="template_contents" rows="22" spellcheck="false" required>{{.Template.TemplateContents}}</textarea>
+            <span class="ag-hint" role="alert" data-json-error hidden></span>
             <span class="ag-hint">변수: <code>&lt;title&gt;</code> · <code>&lt;content&gt;</code> · <code>&lt;refer&gt;</code> — 미리보기에는 칩으로 표시됩니다.</span>
         </div>
         <div class="ag-form-actions">
@@ -46,7 +47,7 @@
 
 </div>
 
-<script src="/public/js/templates.js?v=2"></script>
+<script src="/public/js/templates.js?v=3"></script>
 <script nonce="{{.cspNonce}}">
 (function () {
     const ta = document.getElementById('template_contents');

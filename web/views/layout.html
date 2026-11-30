@@ -24,9 +24,9 @@
 
     {{/* Argus CSS Framework — 버전은 /public/vendor/argus.VERSION. 색 · 간격은 --ag-* 토큰, 메인 색은 violet 테마 */}}
     <link rel="stylesheet" href="/public/fonts/fonts.css">
-    <link rel="stylesheet" href="/public/vendor/argus.min.css?v=2.0.4">
-    <link rel="stylesheet" href="/public/vendor/argus.auth-landing.min.css?v=2.0.4">
-    <link rel="stylesheet" href="/public/vendor/themes/violet.min.css?v=2.0.4">
+    <link rel="stylesheet" href="/public/vendor/argus.min.css?v=2.0.5">
+    <link rel="stylesheet" href="/public/vendor/argus.auth-landing.min.css?v=2.0.5">
+    <link rel="stylesheet" href="/public/vendor/themes/violet.min.css?v=2.0.5">
     <link rel="stylesheet" href="/public/vendor/phosphor/regular/style.css">
     <link rel="stylesheet" href="/public/vendor/phosphor/duotone/style.css">
     <link rel="stylesheet" href="/public/vendor/phosphor/fill/style.css">
@@ -168,20 +168,20 @@
     {{if .FlashSuccess}}
     <div class="ag-toast ag-toast--good" role="status" data-auto-dismiss>
         <span class="ag-dot ag-dot--good"></span>
-        <div class="ag-flex-1">{{.FlashSuccess}}</div>
-        <button class="ag-btn ag-btn--icon ag-btn--ghost ag-btn--sm" type="button" data-toast-close aria-label="닫기"><i class="ph ph-x"></i></button>
+        <div class="ag-toast__msg">{{.FlashSuccess}}</div>
+        <button class="ag-btn ag-btn--icon ag-btn--ghost ag-btn--sm" type="button" data-ag-toast-close aria-label="닫기"><i class="ph ph-x"></i></button>
     </div>
     {{end}}
     {{if .FlashError}}
     <div class="ag-toast ag-toast--crit" role="alert" data-auto-dismiss>
         <span class="ag-dot ag-dot--crit"></span>
-        <div class="ag-flex-1">{{.FlashError}}</div>
-        <button class="ag-btn ag-btn--icon ag-btn--ghost ag-btn--sm" type="button" data-toast-close aria-label="닫기"><i class="ph ph-x"></i></button>
+        <div class="ag-toast__msg">{{.FlashError}}</div>
+        <button class="ag-btn ag-btn--icon ag-btn--ghost ag-btn--sm" type="button" data-ag-toast-close aria-label="닫기"><i class="ph ph-x"></i></button>
     </div>
     {{end}}
 </div>
 
-<script src="/public/vendor/argus.js?v=2.0.4"></script>
+<script src="/public/vendor/argus.js?v=2.0.5"></script>
 <script src="/public/js/htmx.min.js"></script>
 
 <script nonce="{{.cspNonce}}">
@@ -219,37 +219,15 @@
         });
     })();
 
-    // ---- 토스트: 자동 사라짐 · 닫기 · HX-Trigger(harbinger-toast) ----
+    // ---- 토스트: 서버 플래시는 4초 뒤 자동으로 닫고, HX-Trigger(harbinger-toast)는 AG.toast 로 띄운다 ----
+    // 닫기 버튼(data-ag-toast-close)은 argus.js 가 처리한다. AG.toast 는 메시지를 textContent 로만 넣는다(2.0.5).
     (function () {
-        function dismiss(t) { if (t && t.parentNode) t.remove(); }
-        function arm(t) { setTimeout(function () { dismiss(t); }, 4000); }
-        document.querySelectorAll('.ag-toast[data-auto-dismiss]').forEach(arm);
-        document.addEventListener('click', function (e) {
-            const b = e.target.closest('[data-toast-close]');
-            if (b) dismiss(b.closest('.ag-toast'));
+        document.querySelectorAll('.ag-toast[data-auto-dismiss]').forEach(function (t) {
+            setTimeout(function () { t.remove(); }, 4000);
         });
         document.body.addEventListener('harbinger-toast', function (evt) {
             const data = evt.detail || {};
-            const stack = document.getElementById('toastStack');
-            if (!stack) return;
-            const tone = data.level === 'error' ? 'crit' : 'good';
-            const t = document.createElement('div');
-            t.className = 'ag-toast ag-toast--' + tone;
-            t.setAttribute('role', tone === 'crit' ? 'alert' : 'status');
-            const dot = document.createElement('span');
-            dot.className = 'ag-dot ag-dot--' + tone;
-            const body = document.createElement('div');
-            body.className = 'ag-flex-1';
-            body.textContent = data.message || '';   // 메시지는 textContent 로만 (HTML 주입 금지)
-            const close = document.createElement('button');
-            close.type = 'button';
-            close.className = 'ag-btn ag-btn--icon ag-btn--ghost ag-btn--sm';
-            close.setAttribute('data-toast-close', '');
-            close.setAttribute('aria-label', '닫기');
-            close.innerHTML = '<i class="ph ph-x"></i>';
-            t.append(dot, body, close);
-            stack.appendChild(t);
-            arm(t);
+            if (window.AG && AG.toast) AG.toast(data.message || '', data.level === 'error' ? 'crit' : 'good', 4000);
         });
     })();
 

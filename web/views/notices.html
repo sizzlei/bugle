@@ -80,7 +80,7 @@
                     </thead>
                     <tbody>
                         {{range .ActiveNotices}}
-                        <tr data-notice-row tabindex="0"
+                        <tr data-notice-row tabindex="0" data-ag-popover-follow="noticePopover"
                             data-href="/notices/edit/{{.ID}}"
                             data-tid="{{.TemplateID}}"
                             data-mode="{{.MessageType}}"
@@ -92,7 +92,7 @@
                             <td class="ag-mono ag-text-2">{{.NoticeStartDe.Format "2006-01-02"}} ~ {{.NoticeEndDe.Format "2006-01-02"}}</td>
                             <td class="ag-mono">{{slice .NoticeTime 0 5}}</td>
                             <td class="ag-td--actions">
-                                <div class="ag-row">
+                                <div class="ag-cluster ag-cluster--nowrap">
                                     <a href="/notices/history/{{.ID}}" class="ag-btn ag-btn--sm ag-btn--outline"><i class="ph ph-clock-counter-clockwise"></i>이력</a>
                                     <form action="/notices/delete/{{.ID}}" method="POST" data-confirm="정말 이 공지(ID: {{.ID}})를 삭제하시겠습니까?">
                                         <button type="submit" class="ag-btn ag-btn--sm ag-btn--icon ag-btn--ghost ag-btn--danger" aria-label="삭제" data-tip="삭제"><i class="ph ph-trash"></i></button>
@@ -128,7 +128,7 @@
                     </thead>
                     <tbody>
                         {{range .EndedNotices}}
-                        <tr data-notice-row tabindex="0"
+                        <tr data-notice-row tabindex="0" data-ag-popover-follow="noticePopover"
                             data-href="/notices/edit/{{.ID}}"
                             data-tid="{{.TemplateID}}"
                             data-mode="{{.MessageType}}"
@@ -140,7 +140,7 @@
                             <td class="ag-mono ag-text-2">{{.NoticeStartDe.Format "2006-01-02"}} ~ {{.NoticeEndDe.Format "2006-01-02"}}</td>
                             <td class="ag-mono">{{slice .NoticeTime 0 5}}</td>
                             <td class="ag-td--actions">
-                                <div class="ag-row">
+                                <div class="ag-cluster ag-cluster--nowrap">
                                     <a href="/notices/history/{{.ID}}" class="ag-btn ag-btn--sm ag-btn--outline"><i class="ph ph-clock-counter-clockwise"></i>이력</a>
                                     <form action="/notices/delete/{{.ID}}" method="POST" data-confirm="정말 이 종료된 공지(ID: {{.ID}})를 삭제하시겠습니까?">
                                         <button type="submit" class="ag-btn ag-btn--sm ag-btn--icon ag-btn--ghost ag-btn--danger" aria-label="삭제" data-tip="삭제"><i class="ph ph-trash"></i></button>
@@ -172,7 +172,7 @@
 </div>
 
 <!-- 공유 popover (커서 옆에 고정 위치로 표시) -->
-<div class="ag-popover" id="noticePopover" aria-hidden="true" hidden>
+<div class="ag-popover ag-popover--follow" id="noticePopover" role="tooltip" hidden>
     <div class="ag-popover__title">Slack 미리보기</div>
     <div class="ag-slack ag-slack--static" data-popover-body></div>
 </div>
@@ -187,11 +187,11 @@
         templates[el.dataset.tid] = el.dataset.content || '';
     });
 
+    // 행 미리보기 — 위치 · 표시 · ESC · 스크롤 닫기는 argus.js(.ag-popover--follow + data-ag-popover-follow)가 한다.
+    // 여기서는 행에 들어갈 때마다 그 행의 Slack 미리보기를 그려 넣기만 한다.
     const popover = document.getElementById('noticePopover');
     const popBody = popover.querySelector('[data-popover-body]');
-    let showTimer = null;
-    let currentRow = null;
-    let lastMouse = { x: 0, y: 0 };
+    let renderedRow = null;
 
     // <var>가 빈 값이면 칩으로 남기고, 채워져 있으면 JSON-safe 치환
     function substituteVars(jsonStr, vars) {
@@ -207,29 +207,9 @@
         return out;
     }
 
-    // 마우스 좌표 기준으로 popover 위치 계산. 우측 공간이 부족하면 좌측으로 미러,
-    // 아래 공간이 부족하면 위쪽으로. 화면 밖으로 안 나가도록 8px 마진 클램핑.
-    function positionAtCursor() {
-        const W = popover.offsetWidth || 360, GAP = 14;
-        const ph = popover.offsetHeight || 320;
-        let left = lastMouse.x + GAP;
-        if (left + W > window.innerWidth - 8) {
-            left = lastMouse.x - W - GAP;
-        }
-        if (left < 8) left = 8;
-
-        let top = lastMouse.y + GAP;
-        if (top + ph > window.innerHeight - 8) {
-            top = lastMouse.y - ph - GAP;
-        }
-        if (top < 8) top = 8;
-
-        popover.style.position = 'fixed';   // .ag-popover 는 absolute — 커서 기준이라 화면 고정으로 바꿉니다
-        popover.style.left = left + 'px';
-        popover.style.top  = top + 'px';
-    }
-
     function renderPopover(row) {
+        if (renderedRow === row) return;
+        renderedRow = row;
         const tid     = row.dataset.tid;
         const mode    = row.dataset.mode || 'ATTACHMENT';
         const mention = row.dataset.mention || '';
@@ -247,40 +227,14 @@
                 plainBody:    [vars.content, vars.refer].filter(Boolean).join('\n')
             }
         );
-
-        popover.hidden = false;
-        // 표시 후 실제 height 으로 다시 위치 조정 (한 프레임 뒤)
-        positionAtCursor();
-        requestAnimationFrame(positionAtCursor);
-    }
-
-    function hidePopover() {
-        clearTimeout(showTimer);
-        popover.hidden = true;
-        currentRow = null;
     }
 
     document.querySelectorAll('tr[data-notice-row]').forEach(function (row) {
+        // argus.js 의 pointermove · focusin 보다 먼저 내용을 채운다(캡처 단계)
+        row.addEventListener('pointerenter', function () { renderPopover(row); });
+        row.addEventListener('focusin', function (e) { if (e.target === row) renderPopover(row); }, true);
 
-        // 진입 시점에 좌표 캐시 + 200ms 디바운스 후 popover
-        row.addEventListener('mouseenter', function (e) {
-            lastMouse.x = e.clientX;
-            lastMouse.y = e.clientY;
-            clearTimeout(showTimer);
-            currentRow = row;
-            showTimer = setTimeout(function () {
-                if (currentRow === row) renderPopover(row);
-            }, 200);
-        });
-        // row 위에서 움직일 때마다 popover 가 커서 우측을 따라옴
-        row.addEventListener('mousemove', function (e) {
-            lastMouse.x = e.clientX;
-            lastMouse.y = e.clientY;
-            if (!popover.hidden) positionAtCursor();
-        });
-        row.addEventListener('mouseleave', hidePopover);
-
-        // 클릭 → 수정 페이지 이동 (단, 작업 컬럼의 버튼/링크/폼 은 자기 핸들러 우선)
+        // Enter · 클릭 → 수정 페이지 이동 (단, 작업 컬럼의 버튼/링크/폼 은 자기 핸들러 우선)
         row.addEventListener('keydown', function (e) {
             if (e.key === 'Enter' && e.target === row && row.dataset.href) window.location.href = row.dataset.href;
         });
@@ -290,9 +244,5 @@
             if (href) window.location.href = href;
         });
     });
-
-    // 스크롤 / 리사이즈 시 popover 위치 깨지지 않도록 닫기
-    window.addEventListener('scroll', hidePopover, true);
-    window.addEventListener('resize', hidePopover);
 })();
 </script>

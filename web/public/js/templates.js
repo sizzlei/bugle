@@ -1,7 +1,12 @@
 // web/public/js/templates.js — 템플릿 화면: JSON 검증 · 정렬
 // 오류 안내는 layout 의 토스트(harbinger-toast 이벤트)로 띄운다(브라우저 alert 를 쓰지 않는다).
 
-function templateToast(message) {
+// 오류 안내: 입력칸 아래 [data-json-error] 에 글자로 보여 준다. 열린 <dialog> 밖이면 토스트도 띄운다
+// (모달 <dialog> 가 열려 있으면 페이지가 inert 라 토스트가 막 뒤에 깔린다).
+function templateToast(textarea, message) {
+    const err = textarea && textarea.closest('.ag-field') && textarea.closest('.ag-field').querySelector('[data-json-error]');
+    if (err) { err.textContent = message; err.hidden = false; }
+    if (textarea && textarea.closest('dialog[open]')) return;
     document.body.dispatchEvent(new CustomEvent('harbinger-toast', { detail: { level: 'error', message: message } }));
 }
 
@@ -9,6 +14,8 @@ function markJson(textarea, ok) {
     const field = textarea.closest('.ag-field');
     if (field) field.classList.toggle('is-invalid', !ok);
     textarea.setAttribute('aria-invalid', ok ? 'false' : 'true');
+    const err = field && field.querySelector('[data-json-error]');
+    if (err && ok) { err.textContent = ''; err.hidden = true; }
 }
 
 function validateJson(textareaId) {
@@ -33,7 +40,7 @@ function formatJson(textareaId, quiet) {
         textarea.dispatchEvent(new Event('input'));
     } catch (e) {
         markJson(textarea, false);
-        if (!quiet) templateToast('유효하지 않은 JSON 이라 정렬할 수 없습니다.');
+        if (!quiet) templateToast(textarea, '유효하지 않은 JSON 이라 정렬할 수 없습니다.');
     }
 }
 
@@ -43,7 +50,7 @@ function setupFormValidation(formId, textareaId) {
     form.addEventListener('submit', function (event) {
         if (!validateJson(textareaId)) {
             event.preventDefault();
-            templateToast('JSON 형식이 올바르지 않습니다. 수정 후 다시 시도해 주세요.');
+            templateToast(document.getElementById(textareaId), 'JSON 형식이 올바르지 않습니다. 수정 후 다시 시도해 주세요.');
         }
     });
 }

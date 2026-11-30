@@ -1,4 +1,4 @@
-{{/* 템플릿 관리 — 목록: 머리 → 요약 → 검색 + 표. 새 템플릿은 넓은 오버레이 모달(왼쪽 JSON · 오른쪽 Slack 미리보기) */}}
+{{/* 템플릿 관리 — 목록: 머리 → 요약 → 검색 + 표. 새 템플릿은 넓은 <dialog> 모달(ag-modal--xl)(왼쪽 JSON · 오른쪽 Slack 미리보기) */}}
 <div class="ag-page">
 
 <div class="ag-page-header">
@@ -41,7 +41,7 @@
                     <td class="ag-text-2">{{.CreatedByName}}</td>
                     <td class="ag-mono ag-text-2">{{.CreatedAt.Format "2006-01-02"}}</td>
                     <td class="ag-td--actions">
-                        <div class="ag-row">
+                        <div class="ag-cluster ag-cluster--nowrap">
                             <a href="/templates/edit/{{.ID}}" class="ag-btn ag-btn--sm ag-btn--outline"><i class="ph ph-pencil-simple"></i>수정</a>
                             <form action="/templates/delete/{{.ID}}" method="POST" data-confirm="정말 이 템플릿(ID: {{.ID}})을 삭제하시겠습니까?">
                                 <button type="submit" class="ag-btn ag-btn--sm ag-btn--icon ag-btn--ghost ag-btn--danger" aria-label="삭제" data-tip="삭제"><i class="ph ph-trash"></i></button>
@@ -65,7 +65,7 @@
 
 </div>
 
-<div class="ag-modal-overlay ag-modal-overlay--xl" id="createTemplateModal" role="dialog" aria-modal="true" aria-labelledby="createTemplateModalLabel" hidden>
+<dialog class="ag-modal ag-modal--xl" id="createTemplateModal" aria-labelledby="createTemplateModalLabel">
     <div class="ag-modal__panel">
         <div class="ag-modal__head">
             <div class="ag-row"><span class="ag-avatar"><i class="ph ph-stack"></i></span><div><h3 id="createTemplateModalLabel">새 템플릿</h3><p class="ag-text-sm ag-text-3">Slack Block Kit JSON · 오른쪽에서 바로 미리 봅니다</p></div></div>
@@ -83,6 +83,7 @@
                         <button type="button" id="formatJsonBtnCreate" class="ag-btn ag-btn--sm ag-btn--ghost"><i class="ph ph-brackets-curly"></i>JSON 정렬</button>
                     </div>
                     <textarea class="ag-code" id="template_contents_modal" name="template_contents" rows="18" spellcheck="false" required placeholder='[{"type": "section", "text": {"type": "mrkdwn", "text": "*<title>*\n<content>"}}]'></textarea>
+                    <span class="ag-hint" role="alert" data-json-error hidden></span>
                     <span class="ag-hint">변수: <code>&lt;title&gt;</code> · <code>&lt;content&gt;</code> · <code>&lt;refer&gt;</code></span>
                 </div>
             </form>
@@ -98,9 +99,9 @@
             <button type="submit" class="ag-btn ag-btn--primary" form="templateCreateForm">템플릿 생성</button>
         </div>
     </div>
-</div>
+</dialog>
 
-<script src="/public/js/templates.js?v=2"></script>
+<script src="/public/js/templates.js?v=3"></script>
 <script nonce="{{.cspNonce}}">
 (function () {
     const ta = document.getElementById('template_contents_modal');

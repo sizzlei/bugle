@@ -11,11 +11,12 @@ Slack 공지 스케줄러입니다 (Go + Fiber + `html/template` + htmx). 화면
 - **라이트 테마가 기본입니다.** 레이아웃 `<head>` 의 nonce 시드 스크립트가 `harbinger_theme` 쿠키(서버가 사용자 선호로 심음)를 `localStorage.ag-theme` 로 옮기고, 둘 다 없으면 `light` 를 넣어 첫 페인트 전에 `data-theme` 를 적용합니다. 토글(`[data-ag-theme-toggle]`)을 누르면 쿠키와 `POST /api/me/theme` 로 저장합니다. 설치 화면(`setup.html`)은 `theme_init.js` 를 씁니다.
 - 레이아웃은 **`ag-app ag-app--sidebar ag-app--fluid`** 입니다. 사이드바 접힘 · 모바일 열림 · 그룹 접힘 상태 저장은 `argus.js` 가 합니다. 메뉴 활성 표시는 `data-nav` 로 레이아웃 스크립트가 붙입니다.
 - 사용자 메뉴 · 로그아웃 · 테마 토글은 상단 바 `.ag-topbar__actions` 의 `.ag-user` 드롭다운입니다. 로그아웃은 `POST /auth/logout` 폼(`#logoutForm`)이라 링크로 바꾸지 않습니다.
-- 화면 래퍼는 `<div class="ag-page">`, 페이지 제목은 `<h1>` 하나(아이콘 없음), 카드 제목은 `<h2 class="ag-card__title">`. 목록 화면은 머리 → `.ag-stat-card` 요약 → `.ag-card--flush` 안에 필터 머리(`.ag-card__head`) + `.ag-table--dense` 입니다. 행 작업 열은 `th.ag-td--actions > .ag-sr-only` 와 `td.ag-td--actions > .ag-row`(줄바꿈 없는 버튼 묶음).
+- 화면 래퍼는 `<div class="ag-page">`, 페이지 제목은 `<h1>` 하나(아이콘 없음), 카드 제목은 `<h2 class="ag-card__title">`. 목록 화면은 머리 → `.ag-stat-card` 요약 → `.ag-card--flush` 안에 필터 머리(`.ag-card__head`) + `.ag-table--dense` 입니다. 행 작업 열은 `th.ag-td--actions > .ag-sr-only` 와 `td.ag-td--actions > .ag-cluster.ag-cluster--nowrap`(줄바꿈 없는 버튼 묶음, 2.0.5).
 - 인증 화면(로그인 · 가입 · OTP · 본인 확인)과 설치 화면은 `.ag-auth.ag-auth--landing` 이고 `argus.auth-landing.min.css` 를 함께 로드합니다.
-- 모달은 `<dialog class="ag-modal">`(작은 폼) 또는 `.ag-modal-overlay--xl`(템플릿 작성처럼 넓은 것)이고 `data-ag-open` / `data-ag-close` 로 엽니다. 열리기 직전에 값을 채워야 하면 캡처 단계 click 리스너(`channels.js`)나 `ag:overlay-open` 이벤트(`templates.html`)를 씁니다. 탭은 `[data-ag-tabs]` + `data-ag-tab` / `data-ag-panel`, 펼침 행은 `data-ag-expand` + `tr.ag-tr--expand`.
-- 토스트는 레이아웃의 `#toastStack` 입니다. 서버 플래시(FlashSuccess/FlashError)와 `harbinger-toast` 커스텀 이벤트(`{level, message}`, htmx 는 `HX-Trigger`)로 띄웁니다. 메시지는 `textContent` 로 넣습니다(`AG.toast` 는 innerHTML 이라 쓰지 않음). 브라우저 `alert` 는 쓰지 않습니다.
+- 모달은 `<dialog class="ag-modal">` 이고 넓은 것은 `ag-modal--lg`(860) · `--xl`(1100, 템플릿 작성)입니다. `data-ag-open` / `data-ag-close` 로 엽니다. 열리기 직전에 값을 채워야 하면 캡처 단계 click 리스너(`channels.js`)나 `ag:overlay-open` 이벤트(`templates.html`)를 씁니다. 탭은 `[data-ag-tabs]` + `data-ag-tab` / `data-ag-panel`, 펼침 행은 `data-ag-expand` + `tr.ag-tr--expand`.
+- 토스트는 레이아웃의 `#toastStack` 입니다. 서버 플래시(FlashSuccess/FlashError)는 서버가 그리고, `harbinger-toast` 커스텀 이벤트(`{level, message}`, htmx 는 `HX-Trigger`)는 `AG.toast` 로 띄웁니다(2.0.5 부터 메시지를 textContent 로 넣음). 브라우저 `alert` 는 쓰지 않습니다.
 - 확인이 필요한 폼은 `data-confirm="문구"` 를 답니다(레이아웃 스크립트가 submit 캡처에서 `confirm` 을 띄움).
+- 공지 목록 행 미리보기는 `.ag-popover--follow` + 행의 `data-ag-popover-follow="noticePopover"` 입니다. 위치 · 표시 · ESC · 스크롤 닫기는 argus.js 가 하고, 화면 스크립트는 내용만 채웁니다.
 - Slack 미리보기는 `slack_preview.js`(`HarbingerSlackPreview.render`)가 `.ag-slack__*` 마크업을 만듭니다. 감싸는 쪽은 `.ag-slack`(스티키) 또는 `.ag-slack--static`.
 - 아이콘은 Phosphor regular `ph` · `ph-duotone`, 알림 아이콘만 `ph-fill`. `ph-bold` 는 쓰지 않습니다. self-host(`web/public/vendor/phosphor/`).
 - 폰트는 `web/public/fonts/fonts.css`(Manrope · Noto Sans KR · JetBrains Mono) self-host. Google Fonts · CDN 링크를 넣지 않습니다.

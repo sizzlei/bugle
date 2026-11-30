@@ -125,7 +125,7 @@
 |---|---|
 | 언어 | Go 1.26 |
 | 웹 | [Fiber v2](https://gofiber.io/) · html/template · HTMX |
-| UI | Argus CSS Framework 2.0.4(`web/public/vendor`, violet 테마 · 라이트 기본 · 사이드바 레이아웃) · Phosphor 아이콘 · Manrope / Noto Sans KR / JetBrains Mono — 모두 self-host |
+| UI | Argus CSS Framework 2.0.5(`web/public/vendor`, violet 테마 · 라이트 기본 · 사이드바 레이아웃) · Phosphor 아이콘 · Manrope / Noto Sans KR / JetBrains Mono — 모두 self-host |
 | DB | MySQL 8.x · [`sqlx`](https://github.com/jmoiron/sqlx) |
 | 보안 | CSRF · limiter(fiber) · CSP nonce · TOTP(`pquerna/otp`) · scrypt + AES-256-GCM(설정 파일 · 마스터 키 · 민감 컬럼) |
 | 스케줄러 | [`robfig/cron/v3`](https://github.com/robfig/cron) |

@@ -66,7 +66,7 @@
                             {{if $isSelf}}
                             <span class="ag-text-xs ag-text-3">본인 계정은 다른 관리자만 변경할 수 있습니다</span>
                             {{else}}
-                            <div class="ag-row">
+                            <div class="ag-cluster ag-cluster--nowrap">
                                 <form action="/admin/approve/{{.ID}}" method="POST">
                                     {{if $csrf}}<input type="hidden" name="_csrf" value="{{$csrf}}">{{end}}
                                     <button type="submit" class="ag-btn ag-btn--sm ag-btn--primary"><i class="ph ph-check"></i>승인</button>
@@ -160,7 +160,7 @@
                             {{if $isSelf}}
                             <span class="ag-text-xs ag-text-3">본인 계정은 다른 관리자만 변경할 수 있습니다</span>
                             {{else}}
-                            <div class="ag-row">
+                            <div class="ag-cluster ag-cluster--nowrap">
                                 {{if or .LockedYn (gt .LoginFailCount 0)}}
                                 <form action="/admin/users/unlock/{{.ID}}" method="POST">
                                     {{if $csrf}}<input type="hidden" name="_csrf" value="{{$csrf}}">{{end}}

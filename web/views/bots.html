@@ -38,7 +38,7 @@
                         <td class="ag-mono ag-text-2">{{.CreatedAt.Format "2006-01-02"}}</td>
                         <td class="ag-td--actions">
                             {{if ne .ID 1}}
-                            <div class="ag-row">
+                            <div class="ag-cluster ag-cluster--nowrap">
                                 <a href="/bots/edit/{{.ID}}" class="ag-btn ag-btn--sm ag-btn--outline"><i class="ph ph-pencil-simple"></i>수정</a>
                                 <form action="/bots/delete/{{.ID}}" method="POST" data-confirm="정말 이 봇(ID: {{.ID}})을 삭제하시겠습니까?">
                                     <button type="submit" class="ag-btn ag-btn--sm ag-btn--icon ag-btn--ghost ag-btn--danger" aria-label="삭제" data-tip="삭제"><i class="ph ph-trash"></i></button>

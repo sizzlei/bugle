@@ -57,7 +57,7 @@
                         </td>
                         <td class="ag-text-2">{{.CreatedByName}}</td>
                         <td class="ag-td--actions">
-                            <div class="ag-row">
+                            <div class="ag-cluster ag-cluster--nowrap">
                                 <a href="/channels?group_id={{.ID}}" class="ag-btn ag-btn--sm {{if eq .ID $.Data.SelectedGroupID}}ag-btn--primary{{else}}ag-btn--outline{{end}}"><i class="ph ph-link-simple"></i>매핑</a>
                                 <button type="button" class="ag-btn ag-btn--sm ag-btn--icon ag-btn--ghost" aria-label="수정" data-tip="수정"
                                         data-ag-open="editGroupModal"
@@ -158,7 +158,7 @@
                             <td><div class="ag-fw-500">#{{.ChannelName}}</div><div class="ag-text-xs ag-text-3 ag-mono">{{.ChannelID}} · #{{.ID}}</div></td>
                             <td class="ag-text-2">{{.CreatedByName}}</td>
                             <td class="ag-td--actions">
-                                <div class="ag-row">
+                                <div class="ag-cluster ag-cluster--nowrap">
                                     <button type="button" class="ag-btn ag-btn--sm ag-btn--icon ag-btn--ghost" aria-label="수정" data-tip="수정"
                                             data-ag-open="editDetailModal"
                                             data-detail-id="{{.ID}}"
