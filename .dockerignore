@@ -1,0 +1,30 @@
+# 빌드 컨텍스트에서 제외 — 이미지 용량/보안.
+
+# 암호화 설정 및 런타임 데이터(비밀 포함) — 이미지에 굽지 않습니다.
+data/
+*.enc.json
+
+.git/
+.gitignore
+.github/
+
+go.work
+go.work.sum
+
+/bugle
+*.exe
+*.test
+*.out
+coverage.*
+
+.env
+.idea/
+.vscode/
+.DS_Store
+
+README.md
+dev/
+docker-compose*.yml
+
+# 패스프레이즈 env 파일(0600) — 레포 · 이미지에 넣지 않습니다
+secrets/

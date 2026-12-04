@@ -1,0 +1,403 @@
+{{/* 공지 등록 · 수정 — 좌측 폼(번호 붙은 카드 5개), 우측 Slack 미리보기(스크롤을 따라 고정) */}}
+<div class="ag-page">
+
+<div class="ag-page-header">
+    <div class="ag-page-header__title">
+        <h1>{{if .Locked}}종료된 공지{{else if .IsEdit}}공지 수정{{else}}새 공지 등록{{end}}</h1>
+        <p class="ag-text-2">{{if .IsEdit}}<span class="ag-mono">#{{.Notice.ID}}</span> · {{.Notice.NoticeTitle}}{{else if .ReuseFrom}}<span class="ag-mono">#{{.Notice.ID}}</span> · {{.Notice.NoticeTitle}} 의 내용을 복사했습니다. 발송 기간을 새로 정하세요.{{else}}왼쪽을 채우면 오른쪽 Slack 미리보기가 바로 바뀝니다.{{end}}</p>
+    </div>
+    <div class="ag-page-header__actions">
+        {{if .IsEdit}}
+        <a href="/notices/history/{{.Notice.ID}}" class="ag-btn ag-btn--outline"><i class="ph ph-clock-counter-clockwise"></i>발송 이력</a>
+        {{if .Locked}}
+        <a href="/notices/new?from={{.Notice.ID}}" class="ag-btn ag-btn--primary"><i class="ph ph-copy"></i>재사용하기</a>
+        {{else}}
+        <form action="/notices/test/{{.Notice.ID}}" method="POST"
+              data-confirm="저장되지 않은 변경사항은 테스트 발송에 반영되지 않습니다.\n저장 후 다시 시도하시겠습니까?">
+            <button type="submit" class="ag-btn ag-btn--outline"><i class="ph ph-paper-plane-tilt"></i>테스트 발송 (DM)</button>
+        </form>
+        {{end}}
+        {{end}}
+        <a href="/notices" class="ag-btn ag-btn--ghost">목록으로</a>
+    </div>
+</div>
+
+{{if .Locked}}
+<div class="ag-alert ag-alert--info" role="status">
+    <i class="ph-fill ph-lock-simple"></i>
+    <p><strong>발송이 끝난 공지입니다</strong> · 종료일({{.Notice.NoticeEndDe.Format "2006-01-02"}})이 지나 수정할 수 없습니다. 같은 내용으로 다시 보내려면 [재사용하기]로 새 공지를 만드세요.</p>
+</div>
+{{end}}
+
+<div class="ag-grid">
+    <form action="{{if .IsEdit}}/notices/edit/{{.Notice.ID}}{{else}}/notices{{end}}" method="POST" id="noticeForm" class="ag-col-7 ag-stack">
+
+        <section class="ag-card">
+            <div class="ag-card__head"><h2 class="ag-card__title">1. 기본 정보</h2></div>
+            <div class="ag-field">
+                <label class="ag-label" for="notice_title">공지 이름 <span class="ag-req">*</span></label>
+                <input {{if $.Locked}}disabled {{end}}class="ag-input" type="text" id="notice_title" name="notice_title" required
+                       value="{{if .Prefill}}{{.Notice.NoticeTitle}}{{end}}" placeholder="예: 일일 데이터 인입 점검 안내">
+                <span class="ag-hint">목록에서 구분하는 이름입니다(발송 내용 아님).</span>
+            </div>
+        </section>
+
+        <section class="ag-card">
+            <div class="ag-card__head"><h2 class="ag-card__title">2. 발송 대상 · 봇 · 방식</h2></div>
+            <div class="ag-form-grid ag-form-grid--2">
+                <div class="ag-field">
+                    <label class="ag-label" for="channel_group_id">채널 그룹 <span class="ag-req">*</span></label>
+                    <select {{if $.Locked}}disabled {{end}}class="ag-select" id="channel_group_id" name="channel_group_id" required
+                            hx-get="/channels/groups/0/info"
+                            hx-trigger="change"
+                            hx-target="#groupInfoBox"
+                            hx-swap="innerHTML"
+                            data-group-info>
+                        <option value="">채널 그룹 선택</option>
+                        {{range .FormData.ChannelGroups}}
+                        <option value="{{.ID}}" {{if and $.Prefill (eq .ID $.Notice.ChannelGroupID)}}selected{{end}}>{{.ChannelGroupName}}</option>
+                        {{end}}
+                    </select>
+                    <div id="groupInfoBox"></div>
+                </div>
+                <div class="ag-field">
+                    <label class="ag-label" for="slackbot_id">발송 봇 <span class="ag-req">*</span></label>
+                    <select {{if $.Locked}}disabled {{end}}class="ag-select" id="slackbot_id" name="slackbot_id" required>
+                        <option value="">봇 선택</option>
+                        {{range .FormData.Slackbots}}
+                        <option value="{{.ID}}" {{if and $.Prefill (eq .ID $.Notice.SlackbotID)}}selected{{end}}>{{if .BotName}}{{.BotName}}{{else}}봇 (ID: {{.ID}}){{end}}</option>
+                        {{end}}
+                    </select>
+                </div>
+                <div class="ag-field">
+                    <label class="ag-label" for="message_type">발송 방식 <span class="ag-req">*</span></label>
+                    <select {{if $.Locked}}disabled {{end}}class="ag-select" id="message_type" name="message_type" required>
+                        <option value="ATTACHMENT" {{if and $.Prefill (eq .Notice.MessageType "ATTACHMENT")}}selected{{end}}>Attachment (Block Kit 템플릿 사용)</option>
+                        <option value="PLAIN" {{if and $.Prefill (eq .Notice.MessageType "PLAIN")}}selected{{end}}>Plain Message (텍스트, 템플릿 무시)</option>
+                    </select>
+                </div>
+                <div class="ag-field" id="templateSelectWrap">
+                    <label class="ag-label" for="template_id">템플릿</label>
+                    <select {{if $.Locked}}disabled {{end}}class="ag-select" id="template_id" name="template_id" required>
+                        <option value="">템플릿 선택</option>
+                        {{range .FormData.Templates}}
+                        <option value="{{.ID}}" data-content='{{.TemplateContents}}' {{if and $.Prefill (eq .ID $.Notice.TemplateID)}}selected{{end}}>{{.TemplateName}}</option>
+                        {{end}}
+                    </select>
+                    <span class="ag-hint">Plain 방식일 땐 쓰지 않습니다.</span>
+                </div>
+            </div>
+        </section>
+
+        <section class="ag-card">
+            <div class="ag-card__head"><h2 class="ag-card__title">3. 발송 스케줄</h2></div>
+            <div class="ag-form-grid ag-form-grid--2">
+                <div class="ag-field">
+                    <label class="ag-label" for="notice_start_de">시작일 <span class="ag-req">*</span></label>
+                    <input {{if $.Locked}}disabled {{end}}class="ag-input" type="date" id="notice_start_de" name="notice_start_de" required value="{{if .IsEdit}}{{.Notice.NoticeStartDe.Format "2006-01-02"}}{{end}}">
+                </div>
+                <div class="ag-field">
+                    <label class="ag-label" for="notice_end_de">종료일 <span class="ag-req">*</span></label>
+                    <input {{if $.Locked}}disabled {{end}}class="ag-input" type="date" id="notice_end_de" name="notice_end_de" required value="{{if .IsEdit}}{{.Notice.NoticeEndDe.Format "2006-01-02"}}{{end}}">
+                </div>
+                <div class="ag-field">
+                    <label class="ag-label" for="notice_time">매일 발송 시각 <span class="ag-req">*</span></label>
+                    <input {{if $.Locked}}disabled {{end}}class="ag-input" type="time" id="notice_time" name="notice_time" required value="{{if .Prefill}}{{slice .Notice.NoticeTime 0 5}}{{end}}">
+                    <span class="ag-hint">서비스 시간대 기준</span>
+                </div>
+                <div class="ag-field">
+                    <label class="ag-label" for="notice_interval">발송 간격 (일) <span class="ag-req">*</span></label>
+                    <input {{if $.Locked}}disabled {{end}}class="ag-input" type="number" id="notice_interval" name="notice_interval" min="1" required value="{{if .Prefill}}{{.Notice.NoticeInterval}}{{else}}1{{end}}">
+                    <span class="ag-hint">1 = 매일, 7 = 시작일부터 7일마다</span>
+                </div>
+            </div>
+            <div id="scheduleHint" class="ag-alert ag-alert--info" role="status" hidden>
+                <i class="ph-fill ph-calendar-check"></i>
+                <div>
+                    <p><strong>발송 예정일</strong> <span id="scheduleCount" class="ag-text-3"></span></p>
+                    <div id="scheduleList" class="ag-mono ag-text-sm"></div>
+                </div>
+            </div>
+        </section>
+
+        <section class="ag-card">
+            <div class="ag-card__head">
+                <div>
+                    <h2 class="ag-card__title">4. 템플릿 변수</h2>
+                    <p class="ag-card__subtitle">템플릿의 <code>&lt;title&gt;</code> · <code>&lt;content&gt;</code> · <code>&lt;refer&gt;</code> 자리에 들어갑니다.</p>
+                </div>
+            </div>
+            <div class="ag-stack">
+                <div class="ag-field">
+                    <label class="ag-label" for="content_title">제목 <code>&lt;title&gt;</code></label>
+                    <input {{if $.Locked}}disabled {{end}}class="ag-input" type="text" id="content_title" name="content_title" value="{{if .Prefill}}{{.ContentsMap.title}}{{end}}">
+                </div>
+                <div class="ag-field">
+                    <label class="ag-label" for="content_body">본문 <code>&lt;content&gt;</code></label>
+                    <textarea {{if $.Locked}}disabled {{end}}class="ag-textarea" id="content_body" name="content_body" rows="6">{{if .Prefill}}{{.ContentsMap.content}}{{end}}</textarea>
+                    <span class="ag-hint">Markdown 목록(- · * · +)은 Slack 글머리표로 바뀝니다. 들여쓰기 2칸 = 하위 목록.</span>
+                </div>
+                <div class="ag-field">
+                    <label class="ag-label" for="content_refer">참고 <code>&lt;refer&gt;</code></label>
+                    <input {{if $.Locked}}disabled {{end}}class="ag-input" type="text" id="content_refer" name="content_refer" value="{{if .Prefill}}{{.ContentsMap.refer}}{{end}}">
+                </div>
+            </div>
+        </section>
+
+        <section class="ag-card">
+            <div class="ag-card__head"><h2 class="ag-card__title">5. 멘션</h2></div>
+            <div class="ag-cluster">
+                <label class="ag-check"><input {{if $.Locked}}disabled {{end}}type="checkbox" id="here_yn" name="here_yn" value="true" {{if and $.Prefill .Notice.HereYn}}checked{{end}}>@here · 현재 온라인 사용자</label>
+                <label class="ag-check"><input {{if $.Locked}}disabled {{end}}type="checkbox" id="channel_yn" name="channel_yn" value="true" {{if and $.Prefill .Notice.ChannelYn}}checked{{end}}>@channel · 채널 전체 사용자</label>
+            </div>
+            <div id="mentionWarn" class="ag-alert ag-alert--warn" role="status" hidden>
+                <i class="ph-fill ph-warning"></i>
+                <p><strong>주의</strong> · 채널 멤버 전원에게 알림이 갑니다. 신중히 사용하세요.</p>
+            </div>
+        </section>
+
+        <div class="ag-form-actions">
+            {{if .Locked}}
+            <a href="/notices" class="ag-btn ag-btn--ghost">목록으로</a>
+            <a href="/notices/new?from={{.Notice.ID}}" class="ag-btn ag-btn--primary"><i class="ph ph-copy"></i>재사용하기</a>
+            {{else}}
+            <a href="/notices" class="ag-btn ag-btn--ghost">취소</a>
+            <button type="submit" class="ag-btn ag-btn--primary">{{if .IsEdit}}수정 저장{{else}}공지 등록{{end}}</button>
+            {{end}}
+        </div>
+    </form>
+
+    <aside class="ag-col-5">
+        <div class="ag-slack">
+            <div class="ag-slack__title"><span class="ag-dot ag-dot--good"></span>Slack 미리보기</div>
+            <div id="slackPreviewNotice"></div>
+            <p class="ag-text-xs ag-text-3">선택한 템플릿의 Block Kit 에 변수를 치환한 결과를 근사 렌더합니다. 실제 Slack 표시와 차이가 있을 수 있습니다.</p>
+        </div>
+    </aside>
+</div>
+
+</div>
+
+<script nonce="{{.cspNonce}}">
+// 채널 그룹을 바꾸면 그 그룹 정보를 불러옵니다(htmx 요청 경로를 선택값으로 바꿈 — CSP 로 인라인 onchange 를 쓰지 않음).
+(function () {
+    const sel = document.querySelector('[data-group-info]');
+    if (!sel) return;
+    sel.addEventListener('htmx:configRequest', function (evt) {
+        if (!/^\d+$/.test(sel.value)) { evt.preventDefault(); return; }
+        evt.detail.path = '/channels/groups/' + sel.value + '/info';
+    });
+})();
+
+(function () {
+    const $ = (id) => document.getElementById(id);
+    const $title    = $('content_title');
+    const $body     = $('content_body');
+    const $refer    = $('content_refer');
+    const $tmpl     = $('template_id');
+    const $bot      = $('slackbot_id');
+    const $here     = $('here_yn');
+    const $channel  = $('channel_yn');
+    const $msgType  = $('message_type');
+    const $preview  = $('slackPreviewNotice');
+    const $tmplWrap = $('templateSelectWrap');
+    const $mentionWarn = $('mentionWarn');
+
+    if (!$preview || !window.BugleSlackPreview) return;
+
+    function selectedBotName() {
+        if (!$bot) return 'Bugle';
+        const opt = $bot.options[$bot.selectedIndex];
+        return opt && opt.text ? opt.text.trim() : 'Bugle';
+    }
+    function selectedTemplateContent() {
+        if (!$tmpl) return '';
+        const opt = $tmpl.options[$tmpl.selectedIndex];
+        if (!opt || !opt.value) return '';
+        return opt.dataset.content || '';
+    }
+    function buildMentionText() {
+        let m = '';
+        if ($here && $here.checked) m += '<!here> ';
+        if ($channel && $channel.checked) m += '<!channel> ';
+        return m;
+    }
+    // 본문의 표준 마크다운 리스트(- / * / +) 를 Slack 글머리표(• / ◦) 로 변환.
+    // 백엔드 convertMarkdownListsForSlack 과 동일 규칙 — 미리보기와 실제 발송 결과를 일치시키기 위함.
+    // 들여쓰기 2칸 = 1단계로 산출하고, 출력은 단계당 4칸을 적용해 Slack 에서 하위 리스트가 시각적으로 구분되도록 한다.
+    function convertMarkdownListsForSlack(s) {
+        if (!s) return s;
+        return s.split('\n').map(function (line) {
+            const m = line.match(/^(\s*)([-*+])\s+(.*)$/);
+            if (!m) return line;
+            const level = Math.floor(m[1].length / 2);
+            const bullet = level >= 1 ? '◦' : '•';
+            return ' '.repeat(level * 4) + bullet + ' ' + m[3];
+        }).join('\n');
+    }
+
+    // 변수 치환: 사용자가 값을 입력한 변수만 치환하고, 비어있으면 <var> 그대로 남겨
+    // 미리보기에 보라색 칩으로 보이도록 한다.
+    function substituteVariables(jsonStr) {
+        if (!jsonStr) return '';
+        const map = {
+            title:   $title ? $title.value : '',
+            content: $body  ? convertMarkdownListsForSlack($body.value) : '',
+            refer:   $refer ? $refer.value : ''
+        };
+        let out = jsonStr;
+        Object.keys(map).forEach(function (k) {
+            const v = map[k];
+            if (!v) return; // 빈 값이면 변수 그대로 → 칩으로 노출
+            const safe = JSON.stringify(v);
+            const inner = safe.slice(1, safe.length - 1);
+            const re = new RegExp('<' + k + '>', 'g');
+            out = out.replace(re, inner);
+        });
+        return out;
+    }
+
+    function refresh() {
+        const isPlain = $msgType && $msgType.value === 'PLAIN';
+        if ($tmplWrap) $tmplWrap.hidden = isPlain;
+        if ($tmpl) $tmpl.required = !isPlain;
+
+        if ($mentionWarn) {
+            $mentionWarn.hidden = !(($here && $here.checked) || ($channel && $channel.checked));
+        }
+
+        // ATTACHMENT 모드인데 템플릿을 아직 안 골랐으면 친절한 안내
+        if (!isPlain && !selectedTemplateContent()) {
+            $preview.innerHTML =
+                '<div class="ag-slack__hint">' +
+                    '<i class="ph ph-stack"></i>' +
+                    '<div><strong>템플릿을 먼저 선택하세요</strong>' +
+                    '<div class="ag-text-xs ag-text-3">선택한 템플릿에 입력값이 치환된 결과를 미리 보여드립니다.</div></div>' +
+                '</div>';
+            return;
+        }
+
+        $preview.innerHTML = BugleSlackPreview.render(
+            isPlain ? '' : substituteVariables(selectedTemplateContent()),
+            {
+                botName:      selectedBotName(),
+                mode:         isPlain ? 'PLAIN' : 'ATTACHMENT',
+                mentionText:  buildMentionText(),
+                contentTitle: $title ? $title.value : '',
+                plainBody:    [($body ? convertMarkdownListsForSlack($body.value) : ''), ($refer ? $refer.value : '')].filter(Boolean).join('\n')
+            }
+        );
+    }
+
+    let timer = null;
+    function debounced() { clearTimeout(timer); timer = setTimeout(refresh, 120); }
+
+    [$title, $body, $refer].forEach(el => el && el.addEventListener('input', debounced));
+    [$tmpl, $bot, $msgType, $here, $channel].forEach(el => el && el.addEventListener('change', refresh));
+
+    // ----- 발송 예정일 미리보기 -----
+    // 백엔드 [notice_store.go:GetNoticesToRunNow] 조건을 JS 로 재현:
+    //   - start_de <= 날짜 <= end_de
+    //   - (날짜 - start_de) 일수 % interval == 0
+    //   - 매 발송일의 시각은 동일 (HH:MM)
+    const $sd = $('notice_start_de');
+    const $ed = $('notice_end_de');
+    const $tm = $('notice_time');
+    const $iv = $('notice_interval');
+    const $hint    = $('scheduleHint');
+    const $sCount  = $('scheduleCount');
+    const $sList   = $('scheduleList');
+    const KO_DAYS = ['일','월','화','수','목','금','토'];
+    const PREVIEW_LIMIT = 10;
+    const MAX_SCAN = 3650; // 약 10년치 안전장치
+
+    function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+    function fmtSendDate(d, timeStr) {
+        return pad2(d.getMonth()+1) + '/' + pad2(d.getDate()) + '(' + KO_DAYS[d.getDay()] + ') ' + timeStr;
+    }
+
+    function computeSchedule(startStr, endStr, timeStr, intervalDays) {
+        const start = new Date(startStr + 'T00:00:00');
+        const end   = new Date(endStr   + 'T00:00:00');
+        if (isNaN(start) || isNaN(end)) return { error: 'invalid' };
+        if (end < start) return { error: 'end_before_start' };
+
+        const out = [];
+        let scanned = 0;
+        const d = new Date(start);
+        while (d <= end && scanned < MAX_SCAN) {
+            const diffDays = Math.round((d - start) / 86400000);
+            if (diffDays % intervalDays === 0) out.push(new Date(d));
+            d.setDate(d.getDate() + 1);
+            scanned++;
+        }
+        return { dates: out, total: out.length };
+    }
+
+    function setHintClass(cls) {
+        // ag-alert--info / ag-alert--warn 톤 토글
+        if (!$hint) return;
+        $hint.classList.remove('ag-alert--info', 'ag-alert--warn');
+        $hint.classList.add(cls);
+    }
+
+    function refreshSchedule() {
+        if (!$hint || !$sd || !$ed || !$tm || !$iv) return;
+        const startStr = $sd.value;
+        const endStr   = $ed.value;
+        const timeStr  = $tm.value;
+        const interval = parseInt($iv.value, 10);
+
+        if (!startStr || !endStr || !timeStr || !interval || interval < 1) {
+            $hint.hidden = true;
+            return;
+        }
+
+        const r = computeSchedule(startStr, endStr, timeStr, interval);
+        if (r.error === 'end_before_start') {
+            setHintClass('ag-alert--warn');
+            $sCount.textContent = '';
+            $sList.textContent = '종료일이 시작일보다 빠릅니다.';
+            $hint.hidden = false;
+            return;
+        }
+        if (r.error || !r.dates || r.total === 0) {
+            $hint.hidden = true;
+            return;
+        }
+
+        setHintClass('ag-alert--info');
+        const shown = r.dates.slice(0, PREVIEW_LIMIT);
+        const rest  = r.total - shown.length;
+        $sCount.textContent = rest > 0
+            ? '(총 ' + r.total + '회, 다음 ' + PREVIEW_LIMIT + '건만 표시)'
+            : '(총 ' + r.total + '회)';
+        const items = shown.map(function (d) { return '· ' + fmtSendDate(d, timeStr); });
+        if (rest > 0) items.push('· … 외 ' + rest + '건');
+        $sList.innerHTML = items.map(function (s) {
+            // 줄바꿈으로 표시, escape 처리는 이미 안전한 ASCII 문자만 사용
+            return '<div>' + s + '</div>';
+        }).join('');
+        $hint.hidden = false;
+    }
+
+    [$sd, $ed, $tm, $iv].forEach(function (el) {
+        if (!el) return;
+        el.addEventListener('input', refreshSchedule);
+        el.addEventListener('change', refreshSchedule);
+    });
+
+    // 첫 렌더 + (수정 모드) 채널 그룹 정보 자동 로드
+    refresh();
+    refreshSchedule();
+    const $group = $('channel_group_id');
+    // htmx 는 layout 끝에서 로드되므로 DOMContentLoaded 뒤에 요청한다
+    document.addEventListener('DOMContentLoaded', function () {
+        if ($group && $group.value && window.htmx) {
+            $group.setAttribute('hx-get', '/channels/groups/' + $group.value + '/info');
+            htmx.process($group);
+            htmx.trigger($group, 'change');
+        }
+    });
+})();
+</script>

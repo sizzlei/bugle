@@ -1,0 +1,43 @@
+# If you prefer the allow list template instead of the deny list, see community template:
+# https://github.com/github/gitignore/blob/main/community/Golang/Go.AllowList.gitignore
+#
+# Binaries for programs and plugins
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# Test binary, built with `go test -c`
+*.test
+
+# Code coverage profiles and other test artifacts
+*.out
+coverage.html
+coverage.txt
+coverage.xml
+*.coverprofile
+profile.cov
+
+# Dependency directories (remove the comment below to include it)
+# vendor/
+
+# Go workspace file
+go.work
+go.work.sum
+
+# env file
+.env
+
+# 런타임 산출물(환경별로 생성되는 암호화 설정)
+data/
+
+# 로컬 빌드 바이너리
+/bugle
+
+# Editor/IDE
+# .idea/
+# .vscode/
+
+# 패스프레이즈 env 파일(0600) — 레포 · 이미지에 넣지 않습니다
+secrets/

@@ -1,0 +1,269 @@
+{{/* 채널 관리 — 좌: 채널 그룹 목록(선택 → 매핑), 우: 선택한 그룹의 채널 매핑 + 전체 개별 채널 */}}
+<div class="ag-page">
+
+<div class="ag-page-header">
+    <div class="ag-page-header__title">
+        <h1>채널 관리</h1>
+        <p class="ag-text-2">공지를 발송할 Slack 채널을 등록하고, 채널 그룹에 묶습니다. 공지는 채널 그룹 단위로 발송됩니다.</p>
+    </div>
+    <div class="ag-page-header__actions">
+        <button type="button" class="ag-btn ag-btn--outline" data-ag-open="createDetailModal"><i class="ph ph-hash"></i>새 채널 등록</button>
+        <button type="button" class="ag-btn ag-btn--primary" data-ag-open="createGroupModal"><i class="ph ph-plus"></i>새 그룹 생성</button>
+    </div>
+</div>
+
+<div class="ag-grid">
+    <div class="ag-card ag-card--sm ag-stat-card ag-col-4">
+        <div class="ag-stat-card__head"><span class="ag-stat-card__icon"><i class="ph ph-stack"></i></span></div>
+        <div class="ag-stat ag-stat--sm"><span class="ag-stat__value">{{len .Data.Groups}}</span><span class="ag-stat__label">채널 그룹</span></div>
+        <div class="ag-stat-card__foot"><span>공지의 발송 대상 단위</span></div>
+    </div>
+    <div class="ag-card ag-card--sm ag-stat-card ag-col-4">
+        <div class="ag-stat-card__head"><span class="ag-stat-card__icon"><i class="ph ph-hash"></i></span></div>
+        <div class="ag-stat ag-stat--sm"><span class="ag-stat__value">{{len .Data.Details}}</span><span class="ag-stat__label">개별 채널</span></div>
+        <div class="ag-stat-card__foot"><span>등록된 Slack 채널</span></div>
+    </div>
+    <div class="ag-card ag-card--sm ag-stat-card ag-col-4">
+        <div class="ag-stat-card__head"><span class="ag-stat-card__icon"><i class="ph ph-link-simple"></i></span></div>
+        <div class="ag-stat ag-stat--sm"><span class="ag-stat__value">{{if .Data.SelectedGroupID}}<span class="ag-mono">#{{.Data.SelectedGroupID}}</span>{{else}}—{{end}}</span><span class="ag-stat__label">매핑 편집 중인 그룹</span></div>
+        <div class="ag-stat-card__foot"><span>{{if .Data.SelectedGroupID}}오른쪽에서 채널을 고르세요{{else}}왼쪽 목록에서 [매핑]을 누르세요{{end}}</span></div>
+    </div>
+</div>
+
+<div class="ag-grid">
+    <section class="ag-card ag-card--flush ag-col-6">
+        <div class="ag-card__head">
+            <div class="ag-card__heading"><span class="ag-card__icon ag-card__icon--2"><i class="ph ph-stack"></i></span><h2 class="ag-card__title">채널 그룹</h2></div>
+            <div class="ag-input-group">
+                <i class="ph ph-magnifying-glass"></i>
+                <input type="search" id="groupSearchInput" class="ag-input ag-input--sm ag-input--pill" placeholder="그룹명 검색" aria-label="그룹명 검색">
+            </div>
+        </div>
+        <div class="ag-table-wrap ag-scroll-y--lg">
+            <table class="ag-table ag-table--dense ag-table--sticky-end">
+                <thead>
+                    <tr>
+                        <th>그룹</th>
+                        <th>작성자</th>
+                        <th class="ag-td--actions"><span class="ag-sr-only">작업</span></th>
+                    </tr>
+                </thead>
+                <tbody id="groupMappingTableBody">
+                    {{range .Data.Groups}}
+                    <tr class="group-row{{if eq .ID $.Data.SelectedGroupID}} is-selected{{end}}">
+                        <td>
+                            <div class="group-name ag-fw-500">{{.ChannelGroupName}}</div>
+                            <div class="ag-text-xs ag-text-3">{{if .ChannelGroupDesc}}{{.ChannelGroupDesc}}{{else}}<span class="ag-mono">#{{.ID}}</span>{{end}}</div>
+                        </td>
+                        <td class="ag-text-2">{{.CreatedByName}}</td>
+                        <td class="ag-td--actions">
+                            <div class="ag-cluster ag-cluster--nowrap">
+                                <a href="/channels?group_id={{.ID}}" class="ag-btn ag-btn--sm {{if eq .ID $.Data.SelectedGroupID}}ag-btn--primary{{else}}ag-btn--outline{{end}}"><i class="ph ph-link-simple"></i>매핑</a>
+                                <button type="button" class="ag-btn ag-btn--sm ag-btn--icon ag-btn--ghost" aria-label="수정" data-tip="수정"
+                                        data-ag-open="editGroupModal"
+                                        data-group-id="{{.ID}}"
+                                        data-group-name="{{.ChannelGroupName}}"
+                                        data-group-desc="{{if .ChannelGroupDesc}}{{.ChannelGroupDesc}}{{end}}"><i class="ph ph-pencil-simple"></i></button>
+                                <form action="/channels/groups/delete/{{.ID}}" method="POST" data-confirm="정말 이 그룹(ID: {{.ID}})을 삭제하시겠습니까?">
+                                    <button type="submit" class="ag-btn ag-btn--sm ag-btn--icon ag-btn--ghost ag-btn--danger" aria-label="삭제" data-tip="삭제"><i class="ph ph-trash"></i></button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    {{else}}
+                    <tr><td colspan="3">
+                        <div class="ag-empty ag-empty--sm">
+                            <span class="ag-empty__icon"><i class="ph ph-stack"></i></span>
+                            <p class="ag-empty__title">등록된 채널 그룹이 없습니다</p>
+                            <p class="ag-text-sm ag-text-3">[새 그룹 생성]으로 시작하세요.</p>
+                        </div>
+                    </td></tr>
+                    {{end}}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <div class="ag-col-6 ag-stack">
+        <section class="ag-card ag-card--flush">
+            <div class="ag-card__head">
+                <div class="ag-card__heading"><span class="ag-card__icon ag-card__icon--4"><i class="ph ph-link-simple"></i></span><h2 class="ag-card__title">채널 매핑</h2></div>
+                {{if .Data.SelectedGroupID}}
+                <div class="ag-input-group">
+                    <i class="ph ph-magnifying-glass"></i>
+                    <input type="search" id="channelSearchInput" class="ag-input ag-input--sm ag-input--pill" placeholder="채널명 검색" aria-label="채널명 검색">
+                </div>
+                {{end}}
+            </div>
+            {{if .Data.SelectedGroupID}}
+            <form action="/channels/map" method="POST">
+                <input type="hidden" name="group_id" value="{{.Data.SelectedGroupID}}">
+                <div class="ag-table-wrap ag-scroll-y--md">
+                    <table class="ag-table ag-table--dense">
+                        <thead>
+                            <tr>
+                                <th><span class="ag-sr-only">선택</span></th>
+                                <th>채널</th>
+                                <th>Slack 채널 ID</th>
+                            </tr>
+                        </thead>
+                        <tbody id="channelMappingTableBody">
+                            {{range .Data.Details}}
+                            <tr class="channel-row">
+                                <td><label class="ag-check"><input type="checkbox" name="detail_ids[]" value="{{.ID}}" id="detail_{{.ID}}" aria-label="{{.ChannelName}} 선택" {{if (index $.Data.MappedDetailIDs .ID)}}checked{{end}}></label></td>
+                                <td><label for="detail_{{.ID}}" class="channel-name ag-fw-500">#{{.ChannelName}}</label></td>
+                                <td><label for="detail_{{.ID}}" class="ag-mono ag-text-2">{{.ChannelID}}</label></td>
+                            </tr>
+                            {{else}}
+                            <tr><td colspan="3">
+                                <div class="ag-empty ag-empty--sm">
+                                    <p class="ag-empty__title">등록된 개별 채널이 없습니다</p>
+                                    <p class="ag-text-sm ag-text-3">[새 채널 등록]으로 먼저 채널을 추가하세요.</p>
+                                </div>
+                            </td></tr>
+                            {{end}}
+                        </tbody>
+                    </table>
+                </div>
+                <div class="ag-table-foot">
+                    <span>그룹 <span class="ag-mono">#{{.Data.SelectedGroupID}}</span> 에 포함할 채널을 고르세요</span>
+                    <button type="submit" class="ag-btn ag-btn--primary ag-btn--sm"><i class="ph ph-floppy-disk"></i>매핑 저장</button>
+                </div>
+            </form>
+            {{else}}
+            <div class="ag-empty ag-empty--sm">
+                <span class="ag-empty__icon"><i class="ph ph-cursor-click"></i></span>
+                <p class="ag-empty__title">매핑할 채널 그룹을 고르세요</p>
+                <p class="ag-text-sm ag-text-3">왼쪽 목록에서 [매핑]을 누르면 여기서 채널을 묶을 수 있습니다.</p>
+            </div>
+            {{end}}
+        </section>
+
+        <section class="ag-card ag-card--flush">
+            <div class="ag-card__head">
+                <div class="ag-card__heading"><span class="ag-card__icon ag-card__icon--1"><i class="ph ph-hash"></i></span><h2 class="ag-card__title">전체 개별 채널</h2></div>
+            </div>
+            <div class="ag-table-wrap ag-scroll-y--sm">
+                <table class="ag-table ag-table--dense ag-table--sticky-end">
+                    <thead>
+                        <tr>
+                            <th>채널</th>
+                            <th>작성자</th>
+                            <th class="ag-td--actions"><span class="ag-sr-only">작업</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {{range .Data.Details}}
+                        <tr>
+                            <td><div class="ag-fw-500">#{{.ChannelName}}</div><div class="ag-text-xs ag-text-3 ag-mono">{{.ChannelID}} · #{{.ID}}</div></td>
+                            <td class="ag-text-2">{{.CreatedByName}}</td>
+                            <td class="ag-td--actions">
+                                <div class="ag-cluster ag-cluster--nowrap">
+                                    <button type="button" class="ag-btn ag-btn--sm ag-btn--icon ag-btn--ghost" aria-label="수정" data-tip="수정"
+                                            data-ag-open="editDetailModal"
+                                            data-detail-id="{{.ID}}"
+                                            data-detail-name="{{.ChannelName}}"
+                                            data-detail-slackid="{{.ChannelID}}"><i class="ph ph-pencil-simple"></i></button>
+                                    <form action="/channels/details/delete/{{.ID}}" method="POST" data-confirm="정말 이 상세 채널(ID: {{.ID}})을 삭제하시겠습니까?">
+                                        <button type="submit" class="ag-btn ag-btn--sm ag-btn--icon ag-btn--ghost ag-btn--danger" aria-label="삭제" data-tip="삭제"><i class="ph ph-trash"></i></button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                        {{else}}
+                        <tr><td colspan="3"><div class="ag-empty ag-empty--sm"><p class="ag-empty__title">등록된 개별 채널이 없습니다</p></div></td></tr>
+                        {{end}}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+</div>
+
+</div>
+
+<dialog class="ag-modal" id="createGroupModal" aria-labelledby="createGroupModalLabel">
+    <form class="ag-modal__panel" id="groupCreateForm" action="/channels/groups" method="POST">
+        <div class="ag-modal__head">
+            <div class="ag-row"><span class="ag-avatar"><i class="ph ph-stack"></i></span><div><h3 id="createGroupModalLabel">새 채널 그룹</h3><p class="ag-text-sm ag-text-3">공지를 보낼 채널 묶음</p></div></div>
+            <button type="button" class="ag-btn ag-btn--icon ag-btn--ghost" data-ag-close aria-label="닫기"><i class="ph ph-x"></i></button>
+        </div>
+        <div class="ag-field">
+            <label class="ag-label" for="group_name_modal">그룹 이름 <span class="ag-req">*</span></label>
+            <input class="ag-input" type="text" id="group_name_modal" name="group_name" placeholder="예: 1팀" required>
+        </div>
+        <div class="ag-field">
+            <label class="ag-label" for="group_desc_modal">설명</label>
+            <input class="ag-input" type="text" id="group_desc_modal" name="group_desc" placeholder="예: 1팀 공지 전용">
+        </div>
+        <div class="ag-modal__foot">
+            <button type="button" class="ag-btn ag-btn--ghost" data-ag-close>닫기</button>
+            <button type="submit" class="ag-btn ag-btn--primary">그룹 생성</button>
+        </div>
+    </form>
+</dialog>
+
+<dialog class="ag-modal" id="createDetailModal" aria-labelledby="createDetailModalLabel">
+    <form class="ag-modal__panel" id="detailCreateForm" action="/channels/details" method="POST">
+        <div class="ag-modal__head">
+            <div class="ag-row"><span class="ag-avatar"><i class="ph ph-hash"></i></span><div><h3 id="createDetailModalLabel">새 채널 등록</h3><p class="ag-text-sm ag-text-3">봇이 초대된 Slack 채널</p></div></div>
+            <button type="button" class="ag-btn ag-btn--icon ag-btn--ghost" data-ag-close aria-label="닫기"><i class="ph ph-x"></i></button>
+        </div>
+        <div class="ag-field">
+            <label class="ag-label" for="channel_name_modal">채널 이름 <span class="ag-req">*</span></label>
+            <input class="ag-input" type="text" id="channel_name_modal" name="channel_name" placeholder="예: 1팀-공지" required>
+        </div>
+        <div class="ag-field">
+            <label class="ag-label" for="channel_id_modal">Slack 채널 ID <span class="ag-req">*</span></label>
+            <input class="ag-input ag-input--mono" type="text" id="channel_id_modal" name="channel_id" placeholder="예: C01234ABC" required>
+        </div>
+        <div class="ag-modal__foot">
+            <button type="button" class="ag-btn ag-btn--ghost" data-ag-close>닫기</button>
+            <button type="submit" class="ag-btn ag-btn--primary">채널 등록</button>
+        </div>
+    </form>
+</dialog>
+
+<dialog class="ag-modal" id="editGroupModal" aria-labelledby="editGroupModalLabel">
+    <form class="ag-modal__panel" id="groupEditForm" action="" method="POST">
+        <div class="ag-modal__head">
+            <div class="ag-row"><span class="ag-avatar"><i class="ph ph-pencil-simple"></i></span><div><h3 id="editGroupModalLabel">채널 그룹 수정</h3><p class="ag-text-sm ag-text-3">이름 · 설명 변경</p></div></div>
+            <button type="button" class="ag-btn ag-btn--icon ag-btn--ghost" data-ag-close aria-label="닫기"><i class="ph ph-x"></i></button>
+        </div>
+        <div class="ag-field">
+            <label class="ag-label" for="edit_group_name_modal">그룹 이름 <span class="ag-req">*</span></label>
+            <input class="ag-input" type="text" id="edit_group_name_modal" name="group_name" required>
+        </div>
+        <div class="ag-field">
+            <label class="ag-label" for="edit_group_desc_modal">설명</label>
+            <input class="ag-input" type="text" id="edit_group_desc_modal" name="group_desc">
+        </div>
+        <div class="ag-modal__foot">
+            <button type="button" class="ag-btn ag-btn--ghost" data-ag-close>닫기</button>
+            <button type="submit" class="ag-btn ag-btn--primary">저장</button>
+        </div>
+    </form>
+</dialog>
+
+<dialog class="ag-modal" id="editDetailModal" aria-labelledby="editDetailModalLabel">
+    <form class="ag-modal__panel" id="detailEditForm" action="" method="POST">
+        <div class="ag-modal__head">
+            <div class="ag-row"><span class="ag-avatar"><i class="ph ph-pencil-simple"></i></span><div><h3 id="editDetailModalLabel">개별 채널 수정</h3><p class="ag-text-sm ag-text-3">이름 · Slack 채널 ID 변경</p></div></div>
+            <button type="button" class="ag-btn ag-btn--icon ag-btn--ghost" data-ag-close aria-label="닫기"><i class="ph ph-x"></i></button>
+        </div>
+        <div class="ag-field">
+            <label class="ag-label" for="edit_detail_name_modal">채널 이름 <span class="ag-req">*</span></label>
+            <input class="ag-input" type="text" id="edit_detail_name_modal" name="channel_name" required>
+        </div>
+        <div class="ag-field">
+            <label class="ag-label" for="edit_detail_id_modal">Slack 채널 ID <span class="ag-req">*</span></label>
+            <input class="ag-input ag-input--mono" type="text" id="edit_detail_id_modal" name="channel_id" required>
+        </div>
+        <div class="ag-modal__foot">
+            <button type="button" class="ag-btn ag-btn--ghost" data-ag-close>닫기</button>
+            <button type="submit" class="ag-btn ag-btn--primary">저장</button>
+        </div>
+    </form>
+</dialog>
+
+<script src="/public/js/channels.js?v=2"></script>

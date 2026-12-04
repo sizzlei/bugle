@@ -1,0 +1,13 @@
+{{if eq .Count 0}}
+<div class="ag-alert ag-alert--warn" role="status">
+    <i class="ph-fill ph-warning"></i>
+    <p><strong>매핑된 채널이 없습니다.</strong> [채널 관리]에서 이 그룹에 채널을 매핑한 뒤 사용하세요.</p>
+</div>
+{{else}}
+<span class="ag-hint">이 그룹에 매핑된 채널 <strong>{{.Count}}개</strong>로 발송됩니다.</span>
+<div class="ag-cluster">
+    {{range .Channels}}
+    <span class="ag-chip ag-chip--sm" title="{{.ChannelID}}">#{{.ChannelName}}</span>
+    {{end}}
+</div>
+{{end}}

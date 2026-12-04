@@ -1,0 +1,249 @@
+{{/* 공지 관리 — 목록 화면: 머리 → 요약 4 → 필터 + 탭(진행 중 / 종료) 테이블. 행에 마우스를 올리면 Slack 미리보기 */}}
+<div class="ag-page">
+
+<div class="ag-page-header">
+    <div class="ag-page-header__title">
+        <h1>공지 관리</h1>
+        <p class="ag-text-2">발송할 공지를 등록 · 수정 · 관리합니다. 행에 마우스를 올리면 Slack 미리보기가 보입니다.</p>
+    </div>
+    <div class="ag-page-header__actions">
+        <a href="/notices/new" class="ag-btn ag-btn--primary"><i class="ph ph-plus"></i>새 공지 등록</a>
+    </div>
+</div>
+
+<div class="ag-grid">
+    <div class="ag-card ag-card--sm ag-stat-card ag-col-3">
+        <div class="ag-stat-card__head"><span class="ag-stat-card__icon"><i class="ph ph-megaphone-simple"></i></span></div>
+        <div class="ag-stat ag-stat--sm"><span class="ag-stat__value">{{len .ActiveNotices}}</span><span class="ag-stat__label">진행 중</span></div>
+        <div class="ag-stat-card__foot"><span>종료일이 오늘 이후</span></div>
+    </div>
+    <div class="ag-card ag-card--sm ag-stat-card ag-col-3">
+        <div class="ag-stat-card__head"><span class="ag-stat-card__icon"><i class="ph ph-archive"></i></span></div>
+        <div class="ag-stat ag-stat--sm"><span class="ag-stat__value">{{len .EndedNotices}}</span><span class="ag-stat__label">종료됨</span></div>
+        <div class="ag-stat-card__foot"><span>이력은 그대로 보관</span></div>
+    </div>
+    <div class="ag-card ag-card--sm ag-stat-card ag-col-3">
+        <div class="ag-stat-card__head"><span class="ag-stat-card__icon"><i class="ph ph-stack"></i></span></div>
+        <div class="ag-stat ag-stat--sm"><span class="ag-stat__value">{{len .FormData.Templates}}</span><span class="ag-stat__label">사용 가능 템플릿</span></div>
+        <div class="ag-stat-card__foot"><a href="/templates">템플릿 관리</a></div>
+    </div>
+    <div class="ag-card ag-card--sm ag-stat-card ag-col-3">
+        <div class="ag-stat-card__head"><span class="ag-stat-card__icon"><i class="ph ph-hash"></i></span></div>
+        <div class="ag-stat ag-stat--sm"><span class="ag-stat__value">{{len .FormData.ChannelGroups}}</span><span class="ag-stat__label">대상 채널 그룹</span></div>
+        <div class="ag-stat-card__foot"><a href="/channels">채널 관리</a></div>
+    </div>
+</div>
+
+<section class="ag-card ag-card--flush" data-ag-tabs>
+    <form method="GET" action="/notices" class="ag-card__head" id="noticeFilterForm" role="search">
+        <div class="ag-cluster">
+            <div class="ag-input-group">
+                <i class="ph ph-magnifying-glass"></i>
+                <input class="ag-input ag-input--sm ag-input--pill" type="search" id="filter_q" name="q" placeholder="공지 제목 검색" aria-label="제목 검색" value="{{.Filter.Query}}">
+            </div>
+            <select class="ag-select ag-select--sm ag-select--pill ag-select--inline" id="filter_group" name="group_id" aria-label="채널 그룹">
+                <option value="0">모든 채널 그룹</option>
+                {{range .FormData.ChannelGroups}}
+                <option value="{{.ID}}" {{if eq .ID $.Filter.GroupID}}selected{{end}}>{{.ChannelGroupName}}</option>
+                {{end}}
+            </select>
+            {{if eq .UserRole "ADMIN"}}
+            <select class="ag-select ag-select--sm ag-select--pill ag-select--inline" id="filter_mine" name="mine" aria-label="작성자">
+                <option value="0" {{if not .Filter.OnlyMine}}selected{{end}}>모든 작성자</option>
+                <option value="1" {{if .Filter.OnlyMine}}selected{{end}}>내 공지만</option>
+            </select>
+            {{end}}
+            <button type="submit" class="ag-btn ag-btn--sm ag-btn--outline"><i class="ph ph-funnel"></i>검색</button>
+            {{if or .Filter.Query .Filter.GroupID .Filter.OnlyMine}}
+            <a href="/notices" class="ag-btn ag-btn--sm ag-btn--ghost">필터 초기화</a>
+            {{end}}
+        </div>
+    </form>
+
+    <div class="ag-tabs" role="tablist" aria-label="공지 상태">
+        <button type="button" class="ag-tabs__item is-active" role="tab" aria-selected="true" data-ag-tab="active">진행 중 <span class="ag-badge ag-badge--sm ag-badge--count">{{len .ActiveNotices}}</span></button>
+        <button type="button" class="ag-tabs__item" role="tab" aria-selected="false" data-ag-tab="ended">종료됨 <span class="ag-badge ag-badge--sm ag-badge--count">{{len .EndedNotices}}</span></button>
+    </div>
+
+    <div data-ag-panel="active" role="tabpanel">
+            <div class="ag-table-wrap">
+                <table class="ag-table ag-table--dense ag-table--clickable ag-table--sticky-end">
+                    <thead>
+                        <tr>
+                            <th>공지</th>
+                            <th>대상 그룹</th>
+                            <th>작성자</th>
+                            <th>발송 기간</th>
+                            <th>시각</th>
+                            <th class="ag-td--actions"><span class="ag-sr-only">작업</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {{range .ActiveNotices}}
+                        <tr data-notice-row tabindex="0" data-ag-popover-follow="noticePopover"
+                            data-href="/notices/edit/{{.ID}}"
+                            data-tid="{{.TemplateID}}"
+                            data-mode="{{.MessageType}}"
+                            data-mention="{{if .HereYn}}<!here> {{end}}{{if .ChannelYn}}<!channel> {{end}}"
+                            data-vars="{{.NoticeContents}}">
+                            <td><a href="/notices/edit/{{.ID}}" class="ag-fw-500 ag-text-1">{{.NoticeTitle}}</a><div class="ag-text-xs ag-text-3 ag-mono">#{{.ID}}</div></td>
+                            <td class="ag-text-2">{{.ChannelGroupName}}</td>
+                            <td class="ag-text-2">{{.CreatedByName}}</td>
+                            <td class="ag-mono ag-text-2">{{.NoticeStartDe.Format "2006-01-02"}} ~ {{.NoticeEndDe.Format "2006-01-02"}}</td>
+                            <td class="ag-mono">{{slice .NoticeTime 0 5}}</td>
+                            <td class="ag-td--actions">
+                                <div class="ag-cluster ag-cluster--nowrap">
+                                    <a href="/notices/history/{{.ID}}" class="ag-btn ag-btn--sm ag-btn--outline"><i class="ph ph-clock-counter-clockwise"></i>이력</a>
+                                    <form action="/notices/delete/{{.ID}}" method="POST" data-confirm="정말 이 공지(ID: {{.ID}})를 삭제하시겠습니까?">
+                                        <button type="submit" class="ag-btn ag-btn--sm ag-btn--icon ag-btn--ghost ag-btn--danger" aria-label="삭제" data-tip="삭제"><i class="ph ph-trash"></i></button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                        {{else}}
+                        <tr><td colspan="6">
+                            <div class="ag-empty">
+                            <span class="ag-empty__icon"><i class="ph ph-megaphone-simple"></i></span>
+                            <p class="ag-empty__title">진행 중인 공지가 없습니다</p>
+                            <p class="ag-text-sm ag-text-3">[새 공지 등록]으로 시작하세요.</p>
+                            </div>
+                        </td></tr>
+                        {{end}}
+                    </tbody>
+                </table>
+            </div>
+    </div>
+    <div data-ag-panel="ended" role="tabpanel" hidden>
+            <div class="ag-table-wrap">
+                <table class="ag-table ag-table--dense ag-table--clickable ag-table--sticky-end">
+                    <thead>
+                        <tr>
+                            <th>공지</th>
+                            <th>대상 그룹</th>
+                            <th>작성자</th>
+                            <th>발송 기간</th>
+                            <th>시각</th>
+                            <th class="ag-td--actions"><span class="ag-sr-only">작업</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {{range .EndedNotices}}
+                        <tr data-notice-row tabindex="0" data-ag-popover-follow="noticePopover"
+                            data-href="/notices/edit/{{.ID}}"
+                            data-tid="{{.TemplateID}}"
+                            data-mode="{{.MessageType}}"
+                            data-mention="{{if .HereYn}}<!here> {{end}}{{if .ChannelYn}}<!channel> {{end}}"
+                            data-vars="{{.NoticeContents}}">
+                            <td><a href="/notices/edit/{{.ID}}" class="ag-fw-500 ag-text-1">{{.NoticeTitle}}</a><div class="ag-text-xs ag-text-3 ag-mono">#{{.ID}}</div></td>
+                            <td class="ag-text-2">{{.ChannelGroupName}}</td>
+                            <td class="ag-text-2">{{.CreatedByName}}</td>
+                            <td class="ag-mono ag-text-2">{{.NoticeStartDe.Format "2006-01-02"}} ~ {{.NoticeEndDe.Format "2006-01-02"}}</td>
+                            <td class="ag-mono">{{slice .NoticeTime 0 5}}</td>
+                            <td class="ag-td--actions">
+                                <div class="ag-cluster ag-cluster--nowrap">
+                                    <a href="/notices/new?from={{.ID}}" class="ag-btn ag-btn--sm ag-btn--outline"><i class="ph ph-copy"></i>재사용</a>
+                                    <a href="/notices/history/{{.ID}}" class="ag-btn ag-btn--sm ag-btn--outline"><i class="ph ph-clock-counter-clockwise"></i>이력</a>
+                                    <form action="/notices/delete/{{.ID}}" method="POST" data-confirm="정말 이 종료된 공지(ID: {{.ID}})를 삭제하시겠습니까?">
+                                        <button type="submit" class="ag-btn ag-btn--sm ag-btn--icon ag-btn--ghost ag-btn--danger" aria-label="삭제" data-tip="삭제"><i class="ph ph-trash"></i></button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                        {{else}}
+                        <tr><td colspan="6">
+                            <div class="ag-empty">
+                            <span class="ag-empty__icon"><i class="ph ph-archive"></i></span>
+                            <p class="ag-empty__title">종료된 공지가 없습니다</p>
+                            </div>
+                        </td></tr>
+                        {{end}}
+                    </tbody>
+                </table>
+            </div>
+    </div>
+</section>
+
+</div>
+
+<!-- 행 hover 미리보기를 위한 템플릿 본문 (JS 가 data-content 를 읽음) -->
+<div id="notice-templates" hidden>
+    {{range .FormData.Templates}}
+    <span data-tid="{{.ID}}" data-content="{{.TemplateContents}}"></span>
+    {{end}}
+</div>
+
+<!-- 공유 popover (커서 옆에 고정 위치로 표시) -->
+<div class="ag-popover ag-popover--follow" id="noticePopover" role="tooltip" hidden>
+    <div class="ag-popover__title">Slack 미리보기</div>
+    <div class="ag-slack ag-slack--static" data-popover-body></div>
+</div>
+
+<script nonce="{{.cspNonce}}">
+(function () {
+    if (!window.BugleSlackPreview) return;
+
+    // 1) 템플릿 ID → 본문 JSON 맵 빌드 (서버가 임베딩한 hidden span 들을 한 번에 읽음)
+    const templates = {};
+    document.querySelectorAll('#notice-templates [data-tid]').forEach(function (el) {
+        templates[el.dataset.tid] = el.dataset.content || '';
+    });
+
+    // 행 미리보기 — 위치 · 표시 · ESC · 스크롤 닫기는 argus.js(.ag-popover--follow + data-ag-popover-follow)가 한다.
+    // 여기서는 행에 들어갈 때마다 그 행의 Slack 미리보기를 그려 넣기만 한다.
+    const popover = document.getElementById('noticePopover');
+    const popBody = popover.querySelector('[data-popover-body]');
+    let renderedRow = null;
+
+    // <var>가 빈 값이면 칩으로 남기고, 채워져 있으면 JSON-safe 치환
+    function substituteVars(jsonStr, vars) {
+        if (!jsonStr) return '';
+        let out = jsonStr;
+        Object.keys(vars).forEach(function (k) {
+            const v = vars[k];
+            if (!v) return;
+            const safe = JSON.stringify(v);
+            const inner = safe.slice(1, safe.length - 1);
+            out = out.replace(new RegExp('<' + k + '>', 'g'), inner);
+        });
+        return out;
+    }
+
+    function renderPopover(row) {
+        if (renderedRow === row) return;
+        renderedRow = row;
+        const tid     = row.dataset.tid;
+        const mode    = row.dataset.mode || 'ATTACHMENT';
+        const mention = row.dataset.mention || '';
+        let vars = {};
+        try { vars = JSON.parse(row.dataset.vars || '{}'); } catch (e) {}
+        const tpl = templates[tid] || '';
+
+        popBody.innerHTML = BugleSlackPreview.render(
+            mode === 'PLAIN' ? '' : substituteVars(tpl, vars),
+            {
+                botName:      'Bugle',
+                mode:         mode,
+                mentionText:  mention,
+                contentTitle: vars.title || '',
+                plainBody:    [vars.content, vars.refer].filter(Boolean).join('\n')
+            }
+        );
+    }
+
+    document.querySelectorAll('tr[data-notice-row]').forEach(function (row) {
+        // argus.js 의 pointermove · focusin 보다 먼저 내용을 채운다(캡처 단계)
+        row.addEventListener('pointerenter', function () { renderPopover(row); });
+        row.addEventListener('focusin', function (e) { if (e.target === row) renderPopover(row); }, true);
+
+        // Enter · 클릭 → 수정 페이지 이동 (단, 작업 컬럼의 버튼/링크/폼 은 자기 핸들러 우선)
+        row.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter' && e.target === row && row.dataset.href) window.location.href = row.dataset.href;
+        });
+        row.addEventListener('click', function (e) {
+            if (e.target.closest('a, button, form, input, label')) return;
+            const href = row.dataset.href;
+            if (href) window.location.href = href;
+        });
+    });
+})();
+</script>

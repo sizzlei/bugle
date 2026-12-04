@@ -1,0 +1,45 @@
+# (선택) Docker 개발 스택 — 로컬 개발 기준은 소스 직접 실행입니다(README 「로컬 개발」).
+# 로컬 MySQL 이 없거나 이미지 동작을 확인할 때 씁니다. AWS · Slack 없이 Setup → 로그인 → 공지 등록까지 확인합니다.
+#
+# 1) 패스프레이즈 파일(0600, git · 이미지 제외) — 값을 명령줄 · 이 파일에 적지 않습니다.
+#      mkdir -p secrets && (umask 077; read -rsp 'passphrase: ' p && printf 'BUGLE_CONFIG_PASSPHRASE=%s\n' "$p" > secrets/bugle.env)
+#    첫 설치는 위저드 폼에서 같은 값을 입력합니다(파일이 있으면 비워 둬도 됨).
+# 2) docker compose -f docker-compose.dev.yml up -d --build
+#    docker compose -f docker-compose.dev.yml logs bugle      # Setup 1회용 토큰 확인
+#    http://localhost:4000/setup?setup_token=<토큰>
+#
+# Setup 입력값: host=meta-db port=3306 db=bugle
+#   서비스 계정 user=bugle pw=bugle · 설치 계정 user=root pw=root · [서비스 계정 생성] 체크
+#   HTTPS 끔 · Slack 본인 확인 끔(로컬)
+#   → DB · 스키마 · 서비스 계정(DML 전용)을 만들고, 관리자 OTP 등록 후 재시작 없이 정상 모드로 넘어갑니다.
+# 샘플 데이터: docker compose -f docker-compose.dev.yml exec -T meta-db mysql -uroot -proot bugle < dev/sample-data.sql
+# 초기화(설정·DB 모두 삭제): docker compose -f docker-compose.dev.yml down -v
+
+services:
+  meta-db:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: root   # 로컬 개발 전용 DB
+    ports:
+      - "13306:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-proot"]
+      interval: 5s
+      retries: 20
+
+  bugle:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      meta-db:
+        condition: service_healthy
+    ports:
+      - "4000:4000"
+    env_file:
+      - path: secrets/bugle.env   # BUGLE_CONFIG_PASSPHRASE (0600)
+        required: false               # 없으면 첫 설치 때 위저드 폼으로 받습니다
+    volumes:
+      - bugle-data:/app/data
+
+volumes:
+  bugle-data:

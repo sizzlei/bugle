@@ -1,0 +1,66 @@
+{{/* 템플릿 수정 — 좌측 JSON 편집, 우측 Slack 미리보기(스크롤을 따라 고정) */}}
+<div class="ag-page">
+
+<nav class="ag-breadcrumb" aria-label="위치">
+    <a href="/templates">템플릿 관리</a><span class="ag-breadcrumb__sep">/</span><span>수정</span>
+</nav>
+
+<div class="ag-page-header">
+    <div class="ag-page-header__title">
+        <h1>{{.Template.TemplateName}}</h1>
+        <p class="ag-text-2"><span class="ag-mono">#{{.Template.ID}}</span> · Slack Block Kit 템플릿</p>
+    </div>
+    <div class="ag-page-header__actions">
+        <a href="/templates" class="ag-btn ag-btn--ghost">목록으로</a>
+    </div>
+</div>
+
+<div class="ag-grid">
+    <form action="/templates/edit/{{.Template.ID}}" method="POST" id="templateEditForm" class="ag-card ag-col-7">
+        <div class="ag-field">
+            <label class="ag-label" for="template_name">템플릿 이름 <span class="ag-req">*</span></label>
+            <input class="ag-input" type="text" id="template_name" name="template_name" required value="{{.Template.TemplateName}}">
+        </div>
+        <div class="ag-field">
+            <div class="ag-cluster ag-cluster--between">
+                <label class="ag-label" for="template_contents">템플릿 내용 (Block Kit JSON) <span class="ag-req">*</span></label>
+                <button type="button" id="formatJsonBtnEdit" class="ag-btn ag-btn--sm ag-btn--ghost"><i class="ph ph-brackets-curly"></i>JSON 정렬</button>
+            </div>
+            <textarea class="ag-code" id="template_contents" name="template_contents" rows="22" spellcheck="false" required>{{.Template.TemplateContents}}</textarea>
+            <span class="ag-hint" role="alert" data-json-error hidden></span>
+            <span class="ag-hint">변수: <code>&lt;title&gt;</code> · <code>&lt;content&gt;</code> · <code>&lt;refer&gt;</code> — 미리보기에는 칩으로 표시됩니다.</span>
+        </div>
+        <div class="ag-form-actions">
+            <a href="/templates" class="ag-btn ag-btn--ghost">취소</a>
+            <button type="submit" class="ag-btn ag-btn--primary">수정 저장</button>
+        </div>
+    </form>
+
+    <aside class="ag-col-5">
+        <div class="ag-slack">
+            <div class="ag-slack__title"><span class="ag-dot"></span>Slack 미리보기</div>
+            <div id="slackPreview" data-bot-name="Bugle"></div>
+            <p class="ag-text-xs ag-text-3">실제 Slack 과 차이가 있을 수 있습니다(Block Kit 일부 사양 근사 렌더).</p>
+        </div>
+    </aside>
+</div>
+
+</div>
+
+<script src="/public/js/templates.js?v=3"></script>
+<script nonce="{{.cspNonce}}">
+(function () {
+    const ta = document.getElementById('template_contents');
+    const out = document.getElementById('slackPreview');
+    if (!ta || !out || !window.BugleSlackPreview) return;
+
+    let timer = null;
+    function refresh() {
+        out.innerHTML = BugleSlackPreview.render(ta.value, { botName: out.dataset.botName || 'Bugle', mode: 'ATTACHMENT' });
+    }
+    ta.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(refresh, 150); });
+    // templates.js 가 로드 시 JSON 을 정렬한 뒤 그린다
+    document.addEventListener('DOMContentLoaded', refresh);
+    refresh();
+})();
+</script>

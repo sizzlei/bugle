@@ -1,0 +1,138 @@
+{{/* 공지 발송 이력 — 상세형: 브레드크럼 → 머리 → 요약 3 → 기간 필터 + 이력 표(행을 펼치면 Slack 미리보기 · 원본) */}}
+<div class="ag-page">
+
+<nav class="ag-breadcrumb" aria-label="위치">
+    <a href="/notices">공지 관리</a><span class="ag-breadcrumb__sep">/</span><span>발송 이력</span>
+</nav>
+
+<div class="ag-page-header">
+    <div class="ag-page-header__title">
+        <h1>{{.NoticeTitle}}</h1>
+        <p class="ag-text-2"><span class="ag-mono">#{{.NoticeID}}</span> · 채널별 발송 결과</p>
+    </div>
+    <div class="ag-page-header__actions">
+        <a href="/notices/edit/{{.NoticeID}}" class="ag-btn ag-btn--outline"><i class="ph ph-pencil-simple"></i>공지 수정</a>
+        <a href="/notices" class="ag-btn ag-btn--ghost">목록으로</a>
+    </div>
+</div>
+
+<div class="ag-grid">
+    <div class="ag-card ag-card--sm ag-stat-card ag-col-4">
+        <div class="ag-stat-card__head"><span class="ag-stat-card__icon"><i class="ph ph-clock-counter-clockwise"></i></span></div>
+        <div class="ag-stat ag-stat--sm"><span class="ag-stat__value">{{len .Histories}}</span><span class="ag-stat__label">총 이력</span></div>
+        <div class="ag-stat-card__foot"><span>조회 기간 내</span></div>
+    </div>
+    <div class="ag-card ag-card--sm ag-stat-card ag-col-4">
+        <div class="ag-stat-card__head"><span class="ag-stat-card__icon ag-stat-card__icon--good"><i class="ph ph-check-circle"></i></span></div>
+        <div class="ag-stat ag-stat--sm"><span class="ag-stat__value">{{.SuccessCount}}</span><span class="ag-stat__label">성공</span></div>
+        <div class="ag-stat-card__foot"><span>채널 단위 집계</span></div>
+    </div>
+    <div class="ag-card ag-card--sm ag-stat-card ag-col-4">
+        <div class="ag-stat-card__head"><span class="ag-stat-card__icon{{if gt .FailCount 0}} ag-stat-card__icon--crit{{end}}"><i class="ph ph-warning-circle"></i></span></div>
+        <div class="ag-stat ag-stat--sm"><span class="ag-stat__value">{{.FailCount}}</span><span class="ag-stat__label">실패</span></div>
+        <div class="ag-stat-card__foot">{{if gt .FailCount 0}}<span class="ag-text-crit">행을 펼쳐 오류를 확인하세요</span>{{else}}<span>없음</span>{{end}}</div>
+    </div>
+</div>
+
+<section class="ag-card ag-card--flush">
+    <form method="GET" action="/notices/history/{{.NoticeID}}" class="ag-card__head" role="search">
+        <div class="ag-cluster">
+            <div class="ag-daterange"><div class="ag-daterange__inputs">
+                <input type="date" class="ag-input ag-input--sm" id="start_de" name="start_de" value="{{.FilterStartDate}}" aria-label="시작일">
+                <span class="ag-daterange__sep">–</span>
+                <input type="date" class="ag-input ag-input--sm" id="end_de" name="end_de" value="{{.FilterEndDate}}" aria-label="종료일">
+            </div></div>
+            <button type="submit" class="ag-btn ag-btn--sm ag-btn--outline"><i class="ph ph-funnel"></i>검색</button>
+            {{if or .FilterStartDate .FilterEndDate}}
+            <a href="/notices/history/{{.NoticeID}}" class="ag-btn ag-btn--sm ag-btn--ghost">기간 초기화</a>
+            {{end}}
+        </div>
+    </form>
+
+    <div class="ag-table-wrap">
+        <table class="ag-table ag-table--dense">
+            <thead>
+                <tr>
+                    <th><span class="ag-sr-only">펼치기</span></th>
+                    <th>발송일시</th>
+                    <th>채널</th>
+                    <th>결과</th>
+                    <th>상태</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{range .Histories}}
+                <tr{{if eq .HistStatus "FAILED"}} class="is-crit"{{end}}>
+                    <td><button type="button" class="ag-btn ag-btn--icon ag-btn--ghost ag-btn--sm" data-ag-expand data-hist-toggle aria-label="펼치기"><i class="ph ph-caret-right ag-table__expander"></i></button></td>
+                    <td class="ag-mono ag-text-2">{{.CreatedAt.Format "2006-01-02 15:04:05"}}</td>
+                    <td>
+                        {{if .ChannelName}}
+                            <div class="ag-fw-500">#{{.ChannelName}}</div>
+                            {{if .ChannelID}}<div class="ag-text-xs ag-text-3 ag-mono">{{.ChannelID}}</div>{{end}}
+                        {{else if .ChannelID}}
+                            <span class="ag-mono">{{.ChannelID}}</span>
+                        {{else if .LegacyChannelIDs}}
+                            <div class="ag-text-2">레거시 다채널</div>
+                            <div class="ag-text-xs ag-text-3 ag-mono">{{.LegacyChannelIDs}}</div>
+                        {{else}}
+                            <span class="ag-text-3">—</span>
+                        {{end}}
+                    </td>
+                    <td>{{if and (eq .HistStatus "FAILED") .ErrorMessage}}<span class="ag-text-crit ag-text-sm">{{.ErrorMessage}}</span>{{else}}<span class="ag-text-3 ag-text-sm">—</span>{{end}}</td>
+                    <td>{{if eq .HistStatus "FAILED"}}<span class="ag-badge ag-badge--crit">FAILED</span>{{else}}<span class="ag-badge ag-badge--good">SUCCESS</span>{{end}}</td>
+                </tr>
+                <tr class="ag-tr--expand" hidden>
+                    <td colspan="5">
+                        <div class="ag-grid">
+                            <div class="ag-col-6 ag-stack">
+                                <span class="ag-eyebrow">Slack 미리보기</span>
+                                <div class="ag-slack ag-slack--static" data-role="hist-out"></div>
+                            </div>
+                            <div class="ag-col-6 ag-stack">
+                                <span class="ag-eyebrow">원본 (raw)</span>
+                                <pre class="ag-code ag-code--readonly ag-scroll-y--md" data-role="hist-raw">{{.SendContents}}</pre>
+                            </div>
+                        </div>
+                    </td>
+                </tr>
+                {{else}}
+                <tr><td colspan="5">
+                    <div class="ag-empty">
+                        <span class="ag-empty__icon"><i class="ph ph-clock-counter-clockwise"></i></span>
+                        <p class="ag-empty__title">해당 기간의 발송 이력이 없습니다</p>
+                        <p class="ag-text-sm ag-text-3">시작일 · 종료일을 다시 선택해 보세요.</p>
+                    </div>
+                </td></tr>
+                {{end}}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+</div>
+
+<script nonce="{{.cspNonce}}">
+// 행을 펼칠 때 한 번만 Slack 미리보기를 렌더 (lazy). 펼침 토글 자체는 argus.js(data-ag-expand)가 한다.
+// raw text 가 '[' · '{' 로 시작하면 Block Kit 으로, 그 외는 PLAIN 으로 처리.
+(function () {
+    if (!window.BugleSlackPreview) return;
+    document.addEventListener('click', function (e) {
+        const btn = e.target.closest('[data-hist-toggle]');
+        if (!btn) return;
+        const row = btn.closest('tr');
+        const exp = row && row.nextElementSibling;
+        if (!exp || exp.dataset.rendered === '1') return;
+        const rawEl = exp.querySelector('[data-role="hist-raw"]');
+        const out   = exp.querySelector('[data-role="hist-out"]');
+        if (!rawEl || !out) return;
+        const raw = (rawEl.textContent || '').trim();
+        const isJson = raw.startsWith('[') || raw.startsWith('{');
+        out.innerHTML = BugleSlackPreview.render(isJson ? raw : '', {
+            mode:      isJson ? 'ATTACHMENT' : 'PLAIN',
+            botName:   'Bugle',
+            plainBody: isJson ? '' : raw
+        });
+        exp.dataset.rendered = '1';
+    });
+})();
+</script>

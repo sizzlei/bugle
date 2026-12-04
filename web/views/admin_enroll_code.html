@@ -1,0 +1,35 @@
+{{/* OTP 등록 코드 — 발급 직후 한 번만 보여 준다(응답은 no-store). 새로 고치거나 떠나면 다시 볼 수 없다 */}}
+<div class="ag-page">
+
+<nav class="ag-breadcrumb" aria-label="위치">
+    <a href="/admin/users?tab=verified">사용자 관리</a><span class="ag-breadcrumb__sep">/</span><span>등록 코드</span>
+</nav>
+
+<div class="ag-page-header">
+    <div class="ag-page-header__title">
+        <h1>OTP 등록 코드</h1>
+        <p class="ag-text-2">{{.Reason}} 이 코드는 지금 한 번만 보여 줍니다 — 새로 고치거나 이 화면을 떠나면 다시 볼 수 없습니다.</p>
+    </div>
+</div>
+
+<div class="ag-grid">
+    <section class="ag-card ag-col-6">
+        <div class="ag-card__head">
+            <div class="ag-card__heading"><span class="ag-card__icon ag-card__icon--3"><i class="ph ph-key"></i></span><h2 class="ag-card__title">등록 코드</h2></div>
+        </div>
+        <dl class="ag-kv">
+            <dt>사용자</dt><dd>{{.Target.UserName}} <span class="ag-text-3">({{.Target.Email}})</span></dd>
+            <dt>유효 시간</dt><dd>{{.TTLHours}}시간 · 1회용 · {{.MaxFail}}회 틀리면 무효</dd>
+        </dl>
+        <div class="ag-secret ag-text-xl" id="enrollCode">{{.Code}}</div>
+        <div class="ag-alert ag-alert--warn" role="note">
+            <i class="ph-fill ph-warning"></i>
+            <p>메일 · 메신저 DM 등 <strong>이 서비스가 아닌 별도 채널</strong>로 사용자 본인에게만 전달하세요. 사용자는 로그인 화면에서 이메일을 입력한 뒤 이 코드를 넣고 OTP 를 등록합니다. 다시 발급하면 이 코드는 무효가 됩니다.</p>
+        </div>
+        <div class="ag-form-actions">
+            <a href="/admin/users?tab=verified" class="ag-btn ag-btn--outline">사용자 관리로 돌아가기</a>
+        </div>
+    </section>
+</div>
+
+</div>

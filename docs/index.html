@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bugle — Slack 공지 스케줄러</title>
+<meta name="description" content="Bugle 은 Slack 채널 그룹과 Block Kit 템플릿으로 공지를 정해진 날짜 · 시각에 자동 발송하는 오픈소스 공지 스케줄러입니다.">
+<meta property="og:title" content="Bugle — Slack 공지 스케줄러">
+<meta property="og:description" content="정해진 날, 정해진 시각에. 채널 그룹 · Block Kit 템플릿 · 채널 단위 발송 이력. 단일 바이너리 + MySQL.">
+<meta property="og:image" content="https://sizzlei.github.io/bugle/images/og.jpg">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE  product introduction for an open-source tool: plain, confident, every claim backed by a screen
+   IDEA   a herald's dispatch: the hero shows the console and the Slack message it sends at that minute
+   PICTURE dashboard screenshot with a Slack message card landing on it
+   COLOUR white ground, ink, app violet #5b45e0 dominant, magenta #b42f6f for times, violet band for the closing call
+   TYPE   IBM Plex Sans KR 700 + 400
+   LAYOUT bar, hero copy then picture, route strip, alternating feature rows, needs, start band, footer */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121218);--ink:light-dark(#16151f,#ebeaf3);--mute:light-dark(#5d5b6e,#a3a1b5);--line:light-dark(#e1dfec,#2c2a3a);--soft:light-dark(#f4f3fa,#1b1a25);--vio:light-dark(#5b45e0,#a597ff);--vio-fill:#5b45e0;--mag:light-dark(#b42f6f,#ff86bd);--card:light-dark(#ffffff,#1e1d29)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip;word-break:keep-all}
+a{color:var(--vio)}
+.wrap{max-width:1180px;margin:0 auto;padding:0 max(4vw,16px)}
+.bar{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.bar .wrap{display:flex;align-items:center;gap:8px;min-height:60px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;color:var(--ink);text-decoration:none;margin-right:auto}
+.brand img{width:28px;height:28px}
+.bar nav{display:flex;gap:2px;overflow-x:auto}
+.bar nav a{flex:none;color:var(--ink);text-decoration:none;font-size:15px;padding:8px 12px;border-radius:8px;min-height:40px;display:flex;align-items:center}
+.bar nav a:hover,.bar nav a:focus-visible{background:var(--soft);outline:none}
+.hero{padding:clamp(40px,6vw,80px) 0 0}
+.hero .intro{max-width:760px}
+.eyebrow{display:inline-block;font-size:14px;color:var(--mute);border:1px solid var(--line);border-radius:999px;padding:3px 12px;margin-bottom:18px}
+h1{font-size:clamp(36px,5.6vw,56px);line-height:1.08;letter-spacing:-.025em;margin:0;text-wrap:balance}
+.lead{font-size:clamp(17px,1.6vw,19px);color:var(--mute);margin:20px 0 0;max-width:62ch}
+.cta{display:flex;flex-wrap:wrap;gap:10px;margin:28px 0 0}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:46px;padding:0 20px;border-radius:10px;font-weight:700;font-size:16px;text-decoration:none;border:1px solid var(--line);color:var(--ink);background:var(--bg)}
+.btn:hover{border-color:var(--vio)}
+.btn.primary{background:var(--vio-fill);border-color:var(--vio-fill);color:#fff}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn:focus-visible{outline:3px solid var(--vio);outline-offset:2px}
+.btn svg{width:18px;height:18px}
+.stage{position:relative;margin:48px 0 0;padding-bottom:40px}
+.shot{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--soft);box-shadow:0 30px 60px -30px rgba(40,20,120,.35)}
+.shot img{display:block;width:100%;height:auto}
+.slack{position:absolute;right:-8px;bottom:0;width:min(400px,46%);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;box-shadow:0 20px 40px -16px rgba(0,0,0,.35);font-size:14px;line-height:1.5;animation:land .7s .3s both cubic-bezier(.2,.8,.2,1)}
+@keyframes land{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.slack{animation:none}}
+.slack .who{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.slack .av{width:30px;height:30px;border-radius:7px;background:linear-gradient(135deg,#6b4ce6,#c2387a);color:#fff;display:grid;place-items:center;font-weight:700;font-size:14px}
+.slack .nm{font-weight:700}
+.slack .app{font-size:11px;border:1px solid var(--line);border-radius:3px;padding:0 4px;color:var(--mute)}
+.slack .tm{color:var(--mute);font-size:12px}
+.slack .here{display:inline-block;background:color-mix(in srgb,var(--vio) 16%,transparent);color:var(--vio);border-radius:3px;padding:0 4px;font-weight:500}
+.slack .ttl{font-size:16px;font-weight:700;margin:6px 0 4px}
+.slack ul{margin:0;padding-left:1.1em}
+.slack .ctx{color:var(--mute);font-size:12px;border-top:1px solid var(--line);margin-top:8px;padding-top:6px}
+.route{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:56px 0 0}
+.route div{padding:16px 18px;border-right:1px solid var(--line);position:relative}
+.route div:last-child{border-right:0}
+.route div:not(:last-child)::after{content:"";position:absolute;right:-7px;top:50%;width:12px;height:12px;background:var(--bg);border-top:1px solid var(--line);border-right:1px solid var(--line);transform:translateY(-50%) rotate(45deg);z-index:1}
+.route small{display:block;color:var(--mag);font-size:13px;font-weight:500}
+.route strong{font-size:17px}
+.route span{display:block;font-size:14px;color:var(--mute)}
+.sec-head{padding:88px 0 8px}
+.sec-head h2{font-size:clamp(28px,3.4vw,40px);line-height:1.12;letter-spacing:-.02em;margin:0;text-wrap:balance}
+.sec-head p{color:var(--mute);margin:10px 0 0;max-width:62ch}
+.feat{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:28px 56px;align-items:center;padding:48px 0;border-bottom:1px solid var(--line)}
+.feat:nth-of-type(even){grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr)}
+.feat:nth-of-type(even) .txt{order:2}
+.feat h3{font-size:clamp(22px,2.4vw,28px);line-height:1.2;letter-spacing:-.015em;margin:0 0 12px;text-wrap:balance}
+.feat p{margin:0 0 12px;color:var(--mute)}
+.feat ul{margin:0;padding:0;list-style:none}
+.feat li{position:relative;padding-left:22px;margin:8px 0}
+.feat li::before{content:"";position:absolute;left:2px;top:.62em;width:8px;height:8px;border-radius:2px;background:var(--vio)}
+.feat figure{margin:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--soft)}
+.feat figure img{display:block;width:100%;height:auto}
+.feat figure.crop{max-height:540px}
+.time{color:var(--mag);font-weight:700;white-space:nowrap}
+code{font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--soft);border-radius:4px;padding:1px 5px;overflow-wrap:anywhere}
+.cmp{overflow-x:auto;margin:24px 0 0;border:1px solid var(--line);border-radius:12px}
+.cmp table{border-collapse:collapse;width:100%;min-width:720px;font-size:15px}
+.cmp th,.cmp td{text-align:left;padding:12px 16px;border-bottom:1px solid var(--line);vertical-align:top}
+.cmp tr:last-child td{border-bottom:0}
+.cmp thead th{font-size:14px;color:var(--mute);font-weight:500;background:var(--soft)}
+.cmp thead th.us{color:var(--vio);font-weight:700}
+.cmp td:first-child{font-weight:500;white-space:nowrap}
+.cmp td.us{background:color-mix(in srgb,var(--vio) 7%,transparent)}
+.cmp .no{color:var(--mute)}
+.note{color:var(--mute);margin:14px 0 0;max-width:72ch;font-size:15px}
+.needs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:24px 0 0}
+.needs div{border:1px solid var(--line);border-radius:12px;padding:20px}
+.needs b{display:block;font-size:18px;margin-bottom:4px}
+.needs p{margin:0;color:var(--mute);font-size:15px}
+.start{background:var(--vio-fill);color:#fff;margin:96px 0 0;padding:clamp(40px,5vw,72px) 0}
+.start h2{font-size:clamp(28px,3.4vw,40px);line-height:1.12;letter-spacing:-.02em;margin:0}
+.start p{margin:10px 0 0;color:rgba(255,255,255,.88);max-width:62ch}
+.start .grid{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:24px 48px;align-items:center}
+.code{position:relative}
+pre{overflow-x:auto;margin:0;background:rgba(10,6,40,.55);border:1px solid rgba(255,255,255,.18);border-radius:12px;padding:18px 20px;font:14px/1.7 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#f1eeff}
+pre code{background:none;padding:0;color:inherit}
+pre .c{color:#c9c2f5}
+.copy{position:absolute;top:10px;right:10px;font:500 13px "IBM Plex Sans KR",sans-serif;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.12);color:#fff;border-radius:6px;padding:4px 10px;cursor:pointer;min-height:32px}
+.copy:focus-visible{outline:2px solid #fff}
+.start .cta .btn{background:#fff;color:#2a1d8f;border-color:#fff}
+.start .cta .btn.ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.55)}
+footer{padding:28px 0 44px;color:var(--mute);font-size:14px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-between}
+footer .legal{flex-basis:100%;margin:8px 0 0;font-size:13px;line-height:1.6;max-width:96ch}
+@media(max-width:900px){.feat,.feat:nth-of-type(even){grid-template-columns:minmax(0,1fr)}.feat:nth-of-type(even) .txt{order:0}.route{grid-template-columns:repeat(2,minmax(0,1fr))}.route div{border-bottom:1px solid var(--line)}.route div::after{display:none}.needs{grid-template-columns:minmax(0,1fr)}.start .grid{grid-template-columns:minmax(0,1fr)}.slack{position:relative;width:auto;right:auto;margin:-28px 12px 0}.stage{padding-bottom:0}}
+@media(max-width:600px){.route{grid-template-columns:minmax(0,1fr)}.bar nav a.hide-s{display:none}}
+</style>
+</head>
+<body>
+<header class="bar"><div class="wrap">
+  <a class="brand" href="#top"><img src="favicon.svg" alt="" width="28" height="28">Bugle</a>
+  <nav aria-label="페이지 메뉴">
+    <a class="hide-s" href="#features">기능</a>
+    <a class="hide-s" href="#compare">비교</a>
+    <a class="hide-s" href="#start">시작하기</a>
+    <a href="https://github.com/sizzlei/bugle#bugle">가이드</a>
+    <a href="https://github.com/sizzlei/bugle">GitHub</a>
+  </nav>
+</div></header>
+
+<main id="top">
+  <section class="hero"><div class="wrap">
+    <div class="intro">
+      <span class="eyebrow">오픈소스 · Apache 2.0 · Go + MySQL</span>
+      <h1>Slack 공지를, 정해진 날 정해진 시각에</h1>
+      <p class="lead">Bugle 은 채널 그룹과 Block Kit 템플릿을 묶어 공지를 예약 발송하는 공지 스케줄러입니다. 기간 · 시각 · 간격만 정하면 매분 발송 대상을 찾아 채널마다 보내고, 채널 단위로 결과를 남깁니다. 바이너리 하나와 MySQL 하나면 돌아갑니다.</p>
+      <div class="cta">
+        <a class="btn primary" href="#start">시작하기</a>
+        <a class="btn" href="https://github.com/sizzlei/bugle"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.34.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.96 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.08-1.87 3.75-3.66 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg>GitHub 에서 보기</a>
+      </div>
+    </div>
+    <div class="stage">
+      <div class="shot"><img src="images/dashboard.webp" alt="Bugle 대시보드: 진행 중 공지 5, 오늘 발송 예정 5, 템플릿 4, 채널 그룹 5, 오늘의 발송 타임라인과 운영 상태" width="2880" height="1800"></div>
+      <div class="slack" role="img" aria-label="Slack 에 도착한 공지 예시: 운영 알림 봇, 12월 DB 정기 점검 안내">
+        <div class="who"><span class="av">운</span><span class="nm">운영 알림 봇</span><span class="app">앱</span><span class="tm">오전 10:00</span></div>
+        <span class="here">@here</span>
+        <div class="ttl">12월 DB 정기 점검 안내</div>
+        <div><b>일시</b> 12/13(일) 02:00 ~ 04:00</div>
+        <ul><li>메타DB 마이너 버전 업그레이드가 진행됩니다.</li><li>점검 중에는 배치 작업을 멈춰 주세요.</li></ul>
+        <div class="ctx">#ops-notice · #oncall · #dev-all 에 같은 시각 발송</div>
+      </div>
+    </div>
+    <div class="route" aria-label="공지가 나가는 길">
+      <div><small>누가</small><strong>Slack 봇</strong><span>토큰은 암호화 저장</span></div>
+      <div><small>어디로</small><strong>채널 그룹</strong><span>채널을 N:M 으로 묶음</span></div>
+      <div><small>어떤 모양</small><strong>템플릿</strong><span>Block Kit JSON</span></div>
+      <div><small>언제</small><strong>공지</strong><span>기간 · 시각 · 간격(일)</span></div>
+      <div><small>결과</small><strong>발송 이력</strong><span>채널마다 성공 · 실패</span></div>
+    </div>
+  </div></section>
+
+  <div class="wrap" id="features">
+    <div class="sec-head"><h2>반복되는 공지는 한 번만 등록합니다</h2><p>정기 점검, 배포 프리즈, 교육 리마인더, 온콜 교대처럼 되풀이되는 공지를 등록해 두면 나머지는 스케줄러가 맡습니다.</p></div>
+
+    <section class="feat">
+      <div class="txt">
+        <h3>기간 · 시각 · 간격만 정하면 그날 그 시각에 나갑니다</h3>
+        <p>예정 발송일을 등록 화면에서 미리 계산해 보여 주므로, 저장하기 전에 언제 나갈지 확인할 수 있습니다.</p>
+        <ul>
+          <li>시작일 · 종료일 · 매일 발송 시각 · 간격(일) — 예: <span class="time">3일마다 10:00</span></li>
+          <li>본문은 Markdown, 목록은 Slack 글머리표로</li>
+          <li><code>@here</code> · <code>@channel</code> 멘션 선택</li>
+          <li>[테스트 발송]으로 내 DM 에 실제와 같은 메시지</li>
+          <li>끝난 공지는 수정이 잠기고, [재사용]으로 내용을 복사해 다시 등록</li>
+        </ul>
+      </div>
+      <figure class="crop"><img src="images/notice-edit.webp" alt="공지 작성 화면: 발송 스케줄과 예정 발송일 5회, 템플릿 변수, 오른쪽 Slack 미리보기" width="2880" height="3756" loading="lazy"></figure>
+    </section>
+
+    <section class="feat">
+      <div class="txt">
+        <h3>Block Kit 템플릿을 만들고, 보낼 모습을 바로 봅니다</h3>
+        <p>템플릿에 <code>&lt;title&gt;</code> · <code>&lt;content&gt;</code> · <code>&lt;refer&gt;</code> 자리를 두면 공지마다 그 자리만 바뀝니다. Block Kit Builder 에서 만든 blocks 를 그대로 붙여 넣어도 됩니다.</p>
+        <ul>
+          <li>JSON 검증 · 정렬</li>
+          <li>템플릿 · 공지 작성 · 발송 이력 화면 모두에 Slack 미리보기</li>
+        </ul>
+      </div>
+      <figure><img src="images/template-edit.webp" alt="템플릿 편집: JSON 편집기와 Slack 미리보기" width="2880" height="2056" loading="lazy"></figure>
+    </section>
+
+    <section class="feat">
+      <div class="txt">
+        <h3>채널마다 결과가 남아, 어디서 실패했는지 바로 압니다</h3>
+        <p>공지 하나가 여러 채널로 나가도 채널 단위로 SUCCESS / FAILED 와 Slack 오류, 보낸 내용을 남깁니다.</p>
+        <ul>
+          <li>Slack 호출 한도(429 Too Many Requests)에 걸리면 Slack 이 알려 준 시간만큼 기다렸다 재시도</li>
+          <li>이미 게시됐을 수 있는 실패는 다시 보내지 않아 중복 게시 방지</li>
+          <li>봇이 없는 공개 채널은 자동 입장 후 재시도</li>
+          <li>여러 대로 띄워도 MySQL 잠금을 잡은 한 대만 발송</li>
+        </ul>
+      </div>
+      <figure><img src="images/notice-history.webp" alt="발송 이력: 총 6, 성공 5, 실패 1, 펼친 실패 행의 Slack 미리보기" width="2880" height="2438" loading="lazy"></figure>
+    </section>
+
+    <section class="feat">
+      <div class="txt">
+        <h3>설치는 위저드 네 단계, 재시작 없이 바로 열립니다</h3>
+        <p>설정 파일이 없으면 설치 모드로 뜹니다. 메타DB · 초기 관리자 · 패스프레이즈를 넣고 관리자 OTP 를 등록하면 같은 프로세스가 정상 모드로 넘어가고, 준비되는 대로 로그인 화면이 열립니다.</p>
+        <ul>
+          <li>DB · 스키마 · DML 전용 서비스 계정을 위저드가 생성</li>
+          <li>DDL 용 설치 계정은 어디에도 저장하지 않음</li>
+          <li>접속 정보는 패스프레이즈로 암호화한 설정 파일에</li>
+          <li>환경변수는 패스프레이즈 하나, 나머지는 설정 화면에서</li>
+        </ul>
+      </div>
+      <figure><img src="images/setup-4.webp" alt="설치 위저드 4단계: 관리자 OTP QR 과 6자리 입력" width="2880" height="1964" loading="lazy"></figure>
+    </section>
+
+    <section class="feat">
+      <div class="txt">
+        <h3>계정은 OTP 로 지키고, 한 일은 모두 기록합니다</h3>
+        <p>로그인은 이메일 + TOTP 입니다. OTP 가 없는 계정은 관리자가 발급한 1회용 등록 코드(또는 Slack DM 코드)로 본인을 확인해야 QR 을 받습니다.</p>
+        <ul>
+          <li>연속 실패 잠금 · 오래 쓰지 않은 계정 자동 잠금 · 인증 요청 레이트리밋</li>
+          <li>승인 · 권한 · 잠금 해제 · OTP 초기화를 한 화면에서</li>
+          <li>로그인 · 설정 변경 · 봇 토큰 변경까지 감사 로그</li>
+          <li>봇 토큰 · OTP 비밀키는 DB 덤프만으로 풀리지 않게 암호화</li>
+        </ul>
+      </div>
+      <figure><img src="images/users.webp" alt="사용자 관리: 권한, 잠김(연속 실패 · 미사용), OTP 미등록, 등록 코드 대기, 비활성 상태 표시" width="2880" height="1802" loading="lazy"></figure>
+    </section>
+
+    <section class="feat">
+      <div class="txt">
+        <h3>라이트와 다크, 사람마다 고릅니다</h3>
+        <p>테마는 계정에 저장돼 다른 기기에서도 그대로입니다. 화면의 CSS · 아이콘 · 글꼴은 모두 서버가 직접 내려 주므로 브라우저가 외부 CDN 에 접속하지 않습니다.</p>
+      </div>
+      <figure><img src="images/dashboard-dark.webp" alt="다크 테마 대시보드" width="2880" height="1800" loading="lazy"></figure>
+    </section>
+
+    <div class="sec-head" id="compare"><h2>Slack 워크플로로도 되지 않나요?</h2><p>한 채널에 같은 메시지를 반복해서 보내는 정도라면 Slack 기본 기능으로 충분합니다. Bugle 은 공지가 많아지고 여러 사람이 나눠 쓸 때를 위한 도구입니다.</p></div>
+    <div class="cmp">
+      <table>
+        <thead><tr><th></th><th>메시지 예약</th><th>채널 리마인더 <code>/remind</code></th><th>워크플로 예약 메시지</th><th class="us">Bugle</th></tr></thead>
+        <tbody>
+          <tr><td>반복 발송</td><td class="no">한 번만</td><td>요일 · 날짜 단위</td><td>시작 일시 + 반복 주기</td><td class="us">기간(시작 · 종료일) + N일 간격, 예정일 미리 계산</td></tr>
+          <tr><td>보내는 곳</td><td class="no">채널 하나</td><td class="no">채널 하나</td><td>채널마다 단계 추가</td><td class="us">채널 그룹 — 그룹을 바꾸면 그 그룹의 모든 공지에 반영</td></tr>
+          <tr><td>메시지 모양</td><td>일반 메시지</td><td class="no">Slackbot 텍스트 알림</td><td>워크플로마다 직접 작성</td><td class="us">Block Kit 템플릿을 여러 공지가 같이 쓰고 변수만 바꿈</td></tr>
+          <tr><td>보내는 이름</td><td>내 계정</td><td>Slackbot</td><td>워크플로</td><td class="us">등록한 봇(예: 운영 알림 봇)</td></tr>
+          <tr><td>결과 확인</td><td class="no">—</td><td class="no">—</td><td>워크플로 실행 기록</td><td class="us">채널별 성공 · 실패 · Slack 오류 · 보낸 내용</td></tr>
+          <tr><td>관리</td><td class="no">사람마다 흩어짐</td><td class="no">사람마다 흩어짐</td><td>만든 사람별 워크플로</td><td class="us">조직 전체 공지를 한 목록에서, 권한 · 감사 로그</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">Slack 기능 설명은 Slack 도움말(<a href="https://slack.com/help/articles/208423427">리마인더</a> · <a href="https://slack.com/help/articles/23814859584659">예약 반복 메시지</a>)을 기준으로 정리했습니다. 요금제에 따라 쓸 수 있는 기능이 다를 수 있습니다.</p>
+
+    <div class="sec-head"><h2>필요한 것은 셋뿐입니다</h2></div>
+    <div class="needs">
+      <div><b>서버 하나</b><p>단일 Go 바이너리 또는 컨테이너 이미지. 포트 4000.</p></div>
+      <div><b>MySQL 하나</b><p>MySQL 8.0 이상. 스키마는 설치 위저드가 만듭니다.</p></div>
+      <div><b>Slack App 하나</b><p>레포의 매니페스트로 만들고 봇 토큰을 등록합니다. 없어도 설치 · 화면은 동작합니다.</p></div>
+    </div>
+  </div>
+
+  <section class="start" id="start"><div class="wrap grid">
+    <div>
+      <h2>지금 띄워 보세요</h2>
+      <p>컨테이너를 띄우고 로그에 찍힌 1회용 토큰으로 설치 위저드를 엽니다. 재시작부터는 패스프레이즈를 secret 으로 넣습니다. 화면별 사용법과 운영 설정은 README 가이드에 있습니다.</p>
+      <div class="cta">
+        <a class="btn" href="https://github.com/sizzlei/bugle#bugle">가이드 읽기</a>
+        <a class="btn ghost" href="https://github.com/sizzlei/bugle">GitHub</a>
+      </div>
+    </div>
+    <div class="code"><pre><code><span class="c"># 1. 실행 — 로그에 setup_token 이 찍힙니다</span>
+docker run -d --name bugle -p 4000:4000 \
+  -v bugle-data:/app/data ghcr.io/sizzlei/bugle:latest
+docker logs bugle
+
+<span class="c"># 2. 브라우저로 설치 위저드</span>
+http://localhost:4000/setup?setup_token=&lt;토큰&gt;</code></pre><button class="copy" type="button">복사</button></div>
+  </div></section>
+</main>
+
+<footer><div class="wrap">
+  <span>Bugle · Apache License 2.0 · <a href="https://github.com/sizzlei/bugle/blob/main/THIRD_PARTY_NOTICES.md">서드파티 고지</a></span>
+  <span>화면은 예시 데이터로 찍었습니다 · <a href="https://github.com/sizzlei/bugle/blob/main/SECURITY.md">보안 제보</a></span>
+  <p class="legal">Slack 은 Slack Technologies, LLC 의 상표입니다. Bugle 은 Slack API 를 쓰는 독립 오픈소스로, Slack 이 만들거나 보증 · 후원하지 않으며 Slack 과 제휴 관계가 없습니다. Slack is a trademark and service mark of Slack Technologies, LLC, registered in the U.S. and in other countries. Bugle is not affiliated with, endorsed by, or sponsored by Slack.</p>
+</div></footer>
+
+<script>
+{
+  for (const b of document.querySelectorAll('.copy')) {
+    b.addEventListener('click', async () => {
+      const t = b.previousElementSibling.textContent;
+      try { await navigator.clipboard.writeText(t); b.textContent = '복사됨'; }
+      catch (e) { b.textContent = '복사 안 됨'; }
+      setTimeout(() => { b.textContent = '복사'; }, 1600);
+    });
+  }
+}
+</script>
+</body>
+</html>

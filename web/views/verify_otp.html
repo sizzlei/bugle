@@ -1,0 +1,49 @@
+{{/* 인증 화면 — .ag-auth.ag-auth--landing (violet 그라데이션 브랜드 패널, argus.auth-landing.min.css) */}}
+<div class="ag-auth ag-auth--landing">
+    <aside class="ag-auth__brand">
+        <div>
+            <span class="ag-auth__logo-box"><i class="ph ph-megaphone-simple"></i></span>
+            <div class="ag-auth__name">Bugle <span class="ag-auth__version">v2.0</span></div>
+            <h1 class="ag-auth__headline">2단계 인증으로<br>한 번 더 확인합니다</h1>
+            <p class="ag-auth__sub">등록한 인증 앱에 표시되는 코드를 입력하세요.</p>
+            <div class="ag-auth__features">
+                <div class="ag-auth__feature"><i class="ph ph-users-three"></i>채널 그룹 · Block Kit 템플릿으로 정시 발송</div>
+                <div class="ag-auth__feature"><i class="ph ph-shield-check"></i>이메일 + OTP 2단계 인증</div>
+                <div class="ag-auth__feature"><i class="ph ph-clock-counter-clockwise"></i>로그인 · 계정 · 설정 변경은 감사 로그에 기록</div>
+            </div>
+        </div>
+        <div class="ag-auth__copyright">&copy; Bugle</div>
+    </aside>
+
+    <main class="ag-auth__panel">
+        <div class="ag-auth__card">
+            <div class="ag-auth__mobile-head">
+                <span class="ag-brand-mark"><i class="ph ph-megaphone-simple"></i></span>
+                <h2>Bugle</h2>
+                <p>Slack 공지 스케줄러</p>
+            </div>
+
+            <div>
+                <h2 class="ag-auth__title">2단계 인증</h2>
+                <p class="ag-auth__desc"><strong>{{.Email}}</strong> 계정의 인증 코드를 입력하세요.</p>
+            </div>
+
+            <div class="ag-auth__glass">
+                {{if .Error}}
+                <div class="ag-alert ag-alert--crit" role="alert">
+                    <i class="ph-fill ph-warning-circle"></i>
+                    <p>{{.Error}}</p>
+                </div>
+                {{end}}
+                <form action="/auth/verify-otp" method="POST" class="ag-stack">
+                    <div class="ag-field">
+                        <label class="ag-label ag-text-center" for="otp_token">OTP 인증 코드</label>
+                        <input class="ag-otp-input" type="text" id="otp_token" name="otp_token" required maxlength="6" pattern="\d{6}" inputmode="numeric" autocomplete="one-time-code" placeholder="000000" autofocus>
+                    </div>
+                    <button type="submit" class="ag-btn ag-btn--primary ag-btn--lg ag-btn--block ag-btn--square">로그인 <i class="ph ph-sign-in"></i></button>
+                </form>
+                <div class="ag-auth__foot"><a href="/auth/login">다른 계정으로 로그인</a></div>
+            </div>
+        </div>
+    </main>
+</div>
