@@ -1,0 +1,203 @@
+{{/* 대시보드 — "지금 무엇이 나가고 있나" 에 먼저 답하는 운영 화면: 머리(인사) → KPI 4 → 오늘 발송 · 그룹 분포 · 상태 → 진행 중 공지 → 바로가기 */}}
+<div class="ag-page">
+
+<div class="ag-page-header">
+    <div class="ag-page-header__title">
+        <h1>안녕하세요, {{if .UserName}}{{.UserName}}{{else}}{{.UserEmail}}{{end}}님</h1>
+        <p class="ag-text-2">현재 <strong>{{len .Data.ActiveNotices}}건</strong>의 공지가 운영 중입니다.</p>
+    </div>
+    <div class="ag-page-header__actions">
+        <a href="/notices" class="ag-btn ag-btn--outline"><i class="ph ph-list-bullets"></i>전체 공지</a>
+        <a href="/notices/new" class="ag-btn ag-btn--primary"><i class="ph ph-plus"></i>새 공지 등록</a>
+    </div>
+</div>
+
+{{/* ─── KPI ─── */}}
+<div class="ag-grid">
+    <div class="ag-card ag-card--sm ag-stat-card ag-col-3">
+        <div class="ag-stat-card__head"><span class="ag-stat-card__icon"><i class="ph ph-megaphone-simple"></i></span></div>
+        <div class="ag-stat ag-stat--sm"><span class="ag-stat__value">{{len .Data.ActiveNotices}}</span><span class="ag-stat__label">진행 중 공지</span></div>
+        <div class="ag-stat-card__foot"><span>종료일이 오늘 이후인 공지</span></div>
+    </div>
+    <div class="ag-card ag-card--sm ag-stat-card ag-col-3">
+        <div class="ag-stat-card__head"><span class="ag-stat-card__icon"><i class="ph ph-clock"></i></span></div>
+        <div class="ag-stat ag-stat--sm"><span class="ag-stat__value" id="kpiTodayCount">{{len .Data.ActiveNotices}}</span><span class="ag-stat__label">오늘 발송 예정</span></div>
+        <div class="ag-stat-card__foot"><span>진행 중 공지의 발송 시각 기준(간격 미반영)</span></div>
+    </div>
+    <div class="ag-card ag-card--sm ag-stat-card ag-col-3">
+        <div class="ag-stat-card__head"><span class="ag-stat-card__icon"><i class="ph ph-stack"></i></span></div>
+        <div class="ag-stat ag-stat--sm"><span class="ag-stat__value">{{.Data.TemplateCount}}</span><span class="ag-stat__label">메시지 템플릿</span></div>
+        <div class="ag-stat-card__foot"><a href="/templates">템플릿 관리</a></div>
+    </div>
+    <div class="ag-card ag-card--sm ag-stat-card ag-col-3">
+        <div class="ag-stat-card__head"><span class="ag-stat-card__icon"><i class="ph ph-hash"></i></span></div>
+        <div class="ag-stat ag-stat--sm"><span class="ag-stat__value">{{.Data.ChannelGroupCount}}</span><span class="ag-stat__label">채널 그룹</span></div>
+        <div class="ag-stat-card__foot"><a href="/channels">채널 관리</a></div>
+    </div>
+</div>
+
+{{/* ─── 오늘 발송 · 그룹 분포 · 상태 ─── */}}
+<div class="ag-grid">
+    <section class="ag-card ag-col-5">
+        <div class="ag-card__head">
+            <div class="ag-card__heading">
+                <span class="ag-card__icon ag-card__icon--info"><i class="ph ph-clock-countdown"></i></span>
+                <div><h2 class="ag-card__title">오늘의 발송</h2><p class="ag-card__subtitle">진행 중 공지를 발송 시각 순으로</p></div>
+            </div>
+        </div>
+        <div class="ag-scroll-y--md">
+            <div class="ag-timeline ag-timeline--compact" id="dashTimeline">
+                {{range .Data.ActiveNotices}}
+                <div class="ag-timeline__item" data-time="{{slice .NoticeTime 0 5}}">
+                    <div class="ag-timeline__head"><div class="ag-timeline__title">{{.NoticeTitle}}</div><span class="ag-timeline__time ag-mono">{{slice .NoticeTime 0 5}}</span></div>
+                    <div class="ag-timeline__meta">{{.ChannelGroupName}}</div>
+                </div>
+                {{end}}
+            </div>
+            {{if not .Data.ActiveNotices}}
+            <div class="ag-empty ag-empty--sm">
+                <span class="ag-empty__icon"><i class="ph ph-calendar-blank"></i></span>
+                <p class="ag-empty__title">오늘 발송할 공지가 없습니다</p>
+            </div>
+            {{end}}
+        </div>
+    </section>
+
+    <section class="ag-card ag-col-4">
+        <div class="ag-card__head">
+            <div class="ag-card__heading">
+                <span class="ag-card__icon ag-card__icon--4"><i class="ph ph-chart-bar-horizontal"></i></span>
+                <div><h2 class="ag-card__title">그룹별 공지</h2><p class="ag-card__subtitle">진행 중 공지의 채널 그룹 분포</p></div>
+            </div>
+        </div>
+        <div class="ag-stack" id="groupDist">
+            {{if not .Data.ActiveNotices}}<p class="ag-text-sm ag-text-3">진행 중 공지가 없습니다.</p>{{end}}
+        </div>
+    </section>
+
+    <section class="ag-card ag-card--accent ag-col-3">
+        <div class="ag-card__head">
+            <h2 class="ag-card__title">운영 상태</h2>
+            <span class="ag-row ag-text-sm"><span class="ag-dot ag-dot--good"></span><strong>정상</strong></span>
+        </div>
+        <div class="ag-health">
+            <div class="ag-health__row"><span class="ag-dot ag-dot--good"></span><span class="ag-health__name">스케줄러</span><span class="ag-health__meta">매분 실행</span></div>
+            <div class="ag-health__row"><span class="ag-dot ag-dot--good"></span><span class="ag-health__name">메타DB</span><span class="ag-health__meta">연결됨</span></div>
+            <div class="ag-health__row"><span class="ag-dot ag-dot--good"></span><span class="ag-health__name">채널 그룹</span><span class="ag-health__meta">{{.Data.ChannelGroupCount}}개</span></div>
+            <div class="ag-health__row"><span class="ag-dot ag-dot--good"></span><span class="ag-health__name">진행 중 공지</span><span class="ag-health__meta">{{len .Data.ActiveNotices}}건</span></div>
+        </div>
+    </section>
+</div>
+
+{{/* ─── 진행 중 공지 ─── */}}
+<section class="ag-card ag-card--flush">
+    <div class="ag-card__head">
+        <div class="ag-card__heading">
+            <span class="ag-card__icon ag-card__icon--4"><i class="ph ph-table"></i></span>
+            <div><h2 class="ag-card__title">진행 중인 공지</h2><p class="ag-card__subtitle">종료일이 오늘 이후인 공지</p></div>
+        </div>
+        <a href="/notices" class="ag-btn ag-btn--sm ag-btn--outline">전체 보기<i class="ph ph-arrow-right"></i></a>
+    </div>
+    <div class="ag-table-wrap">
+        <table class="ag-table ag-table--dense">
+            <thead>
+                <tr>
+                    <th>공지</th>
+                    <th>대상 그룹</th>
+                    <th>작성자</th>
+                    <th>발송 기간</th>
+                    <th>시각</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{range .Data.ActiveNotices}}
+                <tr>
+                    <td><a href="/notices/edit/{{.ID}}" class="ag-fw-500 ag-text-1">{{.NoticeTitle}}</a><div class="ag-text-xs ag-text-3 ag-mono">#{{.ID}}</div></td>
+                    <td class="ag-text-2">{{.ChannelGroupName}}</td>
+                    <td>
+                        <span class="ag-person">
+                            <span class="ag-avatar ag-avatar--sm">{{if .CreatedByName}}{{slice .CreatedByName 0 1}}{{else}}?{{end}}</span>
+                            <span class="ag-person__name">{{.CreatedByName}}</span>
+                        </span>
+                    </td>
+                    <td class="ag-mono ag-text-2">{{.NoticeStartDe.Format "2006-01-02"}} ~ {{.NoticeEndDe.Format "2006-01-02"}}</td>
+                    <td class="ag-mono">{{slice .NoticeTime 0 5}}</td>
+                </tr>
+                {{else}}
+                <tr><td colspan="5">
+                    <div class="ag-empty">
+                        <span class="ag-empty__icon"><i class="ph ph-megaphone-simple"></i></span>
+                        <p class="ag-empty__title">진행 중인 공지가 없습니다</p>
+                        <p class="ag-text-sm ag-text-3">새 공지를 등록해 운영을 시작하세요.</p>
+                        <div class="ag-empty__actions"><a href="/notices/new" class="ag-btn ag-btn--primary ag-btn--sm"><i class="ph ph-plus"></i>새 공지 등록</a></div>
+                    </div>
+                </td></tr>
+                {{end}}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+{{/* ─── 바로가기 ─── */}}
+<section class="ag-card">
+    <div class="ag-card__head"><h2 class="ag-card__title">바로가기</h2></div>
+    <div class="ag-quick-actions">
+        <a class="ag-quick-action" href="/notices/new"><span class="ag-quick-action__icon ag-quick-action__icon--1"><i class="ph ph-plus"></i></span><span class="ag-quick-action__body"><span class="ag-quick-action__title">새 공지 등록</span><span class="ag-quick-action__meta">스케줄과 채널을 지정해 발송</span></span></a>
+        <a class="ag-quick-action" href="/templates"><span class="ag-quick-action__icon ag-quick-action__icon--2"><i class="ph ph-stack"></i></span><span class="ag-quick-action__body"><span class="ag-quick-action__title">템플릿</span><span class="ag-quick-action__meta">Block Kit JSON 템플릿 관리</span></span></a>
+        <a class="ag-quick-action" href="/channels"><span class="ag-quick-action__icon ag-quick-action__icon--3"><i class="ph ph-hash"></i></span><span class="ag-quick-action__body"><span class="ag-quick-action__title">채널 그룹</span><span class="ag-quick-action__meta">대상 채널을 그룹으로 묶기</span></span></a>
+        <a class="ag-quick-action" href="/bots"><span class="ag-quick-action__icon ag-quick-action__icon--4"><i class="ph ph-robot"></i></span><span class="ag-quick-action__body"><span class="ag-quick-action__title">봇 관리</span><span class="ag-quick-action__meta">발송용 Slack 봇 등록 · 점검</span></span></a>
+    </div>
+</section>
+
+</div>
+
+<script nonce="{{.cspNonce}}">
+document.addEventListener('DOMContentLoaded', function () {
+    // 오늘의 발송: 발송 시각 순으로 정렬하고, 이미 지난 시각은 완료 표시
+    const tl = document.getElementById('dashTimeline');
+    if (tl) {
+        const items = Array.from(tl.children);
+        items.sort(function (a, b) { return a.dataset.time.localeCompare(b.dataset.time); });
+        const now = new Date();
+        const hhmm = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+        items.forEach(function (el) {
+            el.classList.add(el.dataset.time <= hhmm ? 'is-good' : 'is-info');
+            tl.appendChild(el);
+        });
+    }
+
+    // 그룹별 공지: 상위 4 + 기타 막대 (값은 textContent 로만)
+    const box = document.getElementById('groupDist');
+    const groups = [
+        {{range .Data.ActiveNotices}}"{{.ChannelGroupName}}",{{end}}
+    ];
+    if (!box || groups.length === 0) return;
+    const counts = {};
+    groups.forEach(function (g) { counts[g] = (counts[g] || 0) + 1; });
+    let rows = Object.keys(counts).map(function (k) { return [k, counts[k]]; }).sort(function (a, b) { return b[1] - a[1]; });
+    if (rows.length > 5) {
+        const rest = rows.slice(4).reduce(function (s, r) { return s + r[1]; }, 0);
+        rows = rows.slice(0, 4).concat([['기타', rest]]);
+    }
+    rows.forEach(function (r) {
+        const pct = Math.round(r[1] / groups.length * 100);
+        const row = document.createElement('div');
+        row.className = 'ag-meter-row';
+        const head = document.createElement('div');
+        head.className = 'ag-meter-row__head';
+        const name = document.createElement('span');
+        name.textContent = r[0];
+        const val = document.createElement('strong');
+        val.textContent = r[1] + '건';
+        head.append(name, val);
+        const bar = document.createElement('div');
+        bar.className = 'ag-progress';
+        const fill = document.createElement('div');
+        fill.className = 'ag-progress__bar';
+        fill.style.width = pct + '%';
+        bar.appendChild(fill);
+        row.append(head, bar);
+        box.appendChild(row);
+    });
+});
+</script>

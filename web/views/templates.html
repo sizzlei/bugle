@@ -1,0 +1,121 @@
+{{/* 템플릿 관리 — 목록: 머리 → 요약 → 검색 + 표. 새 템플릿은 넓은 <dialog> 모달(ag-modal--xl)(왼쪽 JSON · 오른쪽 Slack 미리보기) */}}
+<div class="ag-page">
+
+<div class="ag-page-header">
+    <div class="ag-page-header__title">
+        <h1>템플릿 관리</h1>
+        <p class="ag-text-2">Slack 공지에 쓰는 Block Kit 템플릿을 관리합니다. Attachment 방식 공지에서만 사용합니다.</p>
+    </div>
+    <div class="ag-page-header__actions">
+        <button type="button" class="ag-btn ag-btn--primary" data-ag-open="createTemplateModal"><i class="ph ph-plus"></i>새 템플릿</button>
+    </div>
+</div>
+
+<section class="ag-card ag-card--flush">
+    <form method="GET" action="/templates" class="ag-card__head" role="search">
+        <div class="ag-cluster">
+            <div class="ag-input-group">
+                <i class="ph ph-magnifying-glass"></i>
+                <input type="search" id="filter_q" name="q" class="ag-input ag-input--sm ag-input--pill" placeholder="템플릿 이름 검색" aria-label="템플릿 이름 검색" value="{{.Query}}">
+            </div>
+            <button type="submit" class="ag-btn ag-btn--sm ag-btn--outline"><i class="ph ph-funnel"></i>검색</button>
+            {{if .Query}}<a href="/templates" class="ag-btn ag-btn--sm ag-btn--ghost">검색 초기화</a>{{end}}
+        </div>
+        <span class="ag-text-sm ag-text-3">{{len .Templates}}개</span>
+    </form>
+
+    <div class="ag-table-wrap">
+        <table class="ag-table ag-table--dense ag-table--sticky-end">
+            <thead>
+                <tr>
+                    <th>템플릿</th>
+                    <th>작성자</th>
+                    <th>생성일</th>
+                    <th class="ag-td--actions"><span class="ag-sr-only">작업</span></th>
+                </tr>
+            </thead>
+            <tbody id="templateListBody">
+                {{range .Templates}}
+                <tr>
+                    <td><a href="/templates/edit/{{.ID}}" class="template-name ag-fw-500 ag-text-1">{{.TemplateName}}</a><div class="ag-text-xs ag-text-3 ag-mono">#{{.ID}}</div></td>
+                    <td class="ag-text-2">{{.CreatedByName}}</td>
+                    <td class="ag-mono ag-text-2">{{.CreatedAt.Format "2006-01-02"}}</td>
+                    <td class="ag-td--actions">
+                        <div class="ag-cluster ag-cluster--nowrap">
+                            <a href="/templates/edit/{{.ID}}" class="ag-btn ag-btn--sm ag-btn--outline"><i class="ph ph-pencil-simple"></i>수정</a>
+                            <form action="/templates/delete/{{.ID}}" method="POST" data-confirm="정말 이 템플릿(ID: {{.ID}})을 삭제하시겠습니까?">
+                                <button type="submit" class="ag-btn ag-btn--sm ag-btn--icon ag-btn--ghost ag-btn--danger" aria-label="삭제" data-tip="삭제"><i class="ph ph-trash"></i></button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {{else}}
+                <tr><td colspan="4">
+                    <div class="ag-empty">
+                        <span class="ag-empty__icon"><i class="ph ph-stack"></i></span>
+                        <p class="ag-empty__title">{{if .Query}}검색 결과가 없습니다{{else}}등록된 템플릿이 없습니다{{end}}</p>
+                        <p class="ag-text-sm ag-text-3">[새 템플릿]으로 Block Kit 템플릿을 만드세요.</p>
+                    </div>
+                </td></tr>
+                {{end}}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+</div>
+
+<dialog class="ag-modal ag-modal--xl" id="createTemplateModal" aria-labelledby="createTemplateModalLabel">
+    <div class="ag-modal__panel">
+        <div class="ag-modal__head">
+            <div class="ag-row"><span class="ag-avatar"><i class="ph ph-stack"></i></span><div><h3 id="createTemplateModalLabel">새 템플릿</h3><p class="ag-text-sm ag-text-3">Slack Block Kit JSON · 오른쪽에서 바로 미리 봅니다</p></div></div>
+            <button type="button" class="ag-btn ag-btn--icon ag-btn--ghost" data-ag-close aria-label="닫기"><i class="ph ph-x"></i></button>
+        </div>
+        <div class="ag-grid">
+            <form id="templateCreateForm" action="/templates" method="POST" class="ag-col-7 ag-stack">
+                <div class="ag-field">
+                    <label class="ag-label" for="template_name_modal">템플릿 이름 <span class="ag-req">*</span></label>
+                    <input class="ag-input" type="text" id="template_name_modal" name="template_name" required>
+                </div>
+                <div class="ag-field">
+                    <div class="ag-cluster ag-cluster--between">
+                        <label class="ag-label" for="template_contents_modal">템플릿 내용 (Block Kit JSON) <span class="ag-req">*</span></label>
+                        <button type="button" id="formatJsonBtnCreate" class="ag-btn ag-btn--sm ag-btn--ghost"><i class="ph ph-brackets-curly"></i>JSON 정렬</button>
+                    </div>
+                    <textarea class="ag-code" id="template_contents_modal" name="template_contents" rows="18" spellcheck="false" required placeholder='[{"type": "section", "text": {"type": "mrkdwn", "text": "*<title>*\n<content>"}}]'></textarea>
+                    <span class="ag-hint" role="alert" data-json-error hidden></span>
+                    <span class="ag-hint">변수: <code>&lt;title&gt;</code> · <code>&lt;content&gt;</code> · <code>&lt;refer&gt;</code></span>
+                </div>
+            </form>
+            <div class="ag-col-5">
+                <div class="ag-slack ag-slack--static">
+                    <div class="ag-slack__title"><span class="ag-dot"></span>Slack 미리보기</div>
+                    <div id="slackPreviewCreate" data-bot-name="Bugle"></div>
+                </div>
+            </div>
+        </div>
+        <div class="ag-modal__foot">
+            <button type="button" class="ag-btn ag-btn--ghost" data-ag-close>닫기</button>
+            <button type="submit" class="ag-btn ag-btn--primary" form="templateCreateForm">템플릿 생성</button>
+        </div>
+    </div>
+</dialog>
+
+<script src="/public/js/templates.js?v=3"></script>
+<script nonce="{{.cspNonce}}">
+(function () {
+    const ta = document.getElementById('template_contents_modal');
+    const out = document.getElementById('slackPreviewCreate');
+    if (!ta || !out || !window.BugleSlackPreview) return;
+
+    let timer = null;
+    function refresh() {
+        out.innerHTML = BugleSlackPreview.render(ta.value, { botName: 'Bugle', mode: 'ATTACHMENT' });
+    }
+    ta.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(refresh, 150); });
+
+    // 모달이 열릴 때마다 새로고침 (argus.js 가 ag:overlay-open 을 보낸다)
+    const modalEl = document.getElementById('createTemplateModal');
+    if (modalEl) modalEl.addEventListener('ag:overlay-open', refresh);
+})();
+</script>

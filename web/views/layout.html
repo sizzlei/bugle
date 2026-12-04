@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    {{/* CSP style-src 'self' — htmx 가 기본 인디케이터 <style> 을 head 에 넣지 않게 합니다 */}}
+    <meta name="htmx-config" content='{"includeIndicatorStyles":false}'>
+    <title>{{.Title}}</title>
+
+    <link rel="icon" type="image/svg+xml" href="/public/favicon.svg">
+    <link rel="alternate icon" type="image/png" href="/public/favicon.png">
+
+    {{/* 테마 시드 — 라이트가 기본입니다. argus.js 는 localStorage.ag-theme 이 비면 다크로 떨어지므로 첫 페인트 전에 채웁니다.
+         로그인 사용자는 서버에 저장한 선호(bugle_theme 쿠키, 로그인 때 발급)가 우선입니다. */}}
+    <script nonce="{{.cspNonce}}">
+        (function () {
+            try {
+                var m = document.cookie.match(/(?:^|;\s*)bugle_theme=([^;]+)/);
+                var t = m ? decodeURIComponent(m[1]) : (localStorage.getItem('ag-theme') || 'light');
+                if (t !== 'dark') t = 'light';
+                localStorage.setItem('ag-theme', t);
+                if (t === 'dark') document.documentElement.removeAttribute('data-theme');
+            } catch (e) {}
+        })();
+    </script>
+
+    {{/* Argus CSS Framework — 버전은 /public/vendor/argus.VERSION. 색 · 간격은 --ag-* 토큰, 메인 색은 violet 테마 */}}
+    <link rel="stylesheet" href="/public/fonts/fonts.css">
+    <link rel="stylesheet" href="/public/vendor/argus.min.css?v=2.0.5">
+    <link rel="stylesheet" href="/public/vendor/argus.auth-landing.min.css?v=2.0.5">
+    <link rel="stylesheet" href="/public/vendor/themes/violet.min.css?v=2.0.5">
+    <link rel="stylesheet" href="/public/vendor/phosphor/regular/style.css">
+    <link rel="stylesheet" href="/public/vendor/phosphor/duotone/style.css">
+    <link rel="stylesheet" href="/public/vendor/phosphor/fill/style.css">
+
+    <!-- 페이지 본문(embed)의 인라인 스크립트가 쓰는 라이브러리는 head 에서 동기 로드합니다. -->
+    <script src="/public/js/slack_preview.js?v=5"></script>
+</head>
+<body>
+
+{{if .UserEmail}}
+<div class="ag-app ag-app--sidebar ag-app--fluid">
+
+    {{/* ─── 사이드바 — 접힘(is-collapsed) · 모바일 열림(is-open) · 그룹 접힘 상태는 argus.js 가 저장합니다 ─── */}}
+    <aside class="ag-sidebar" id="sidebar">
+        <div class="ag-sidebar__head">
+            <a href="/dashboard" class="ag-topbar__brand">
+                <span class="ag-brand-mark"><i class="ph ph-megaphone-simple"></i></span>
+                <span class="ag-topbar__brand-text">Bugle<small>Slack 공지 스케줄러</small></span>
+            </a>
+            <button class="ag-btn ag-btn--icon ag-btn--ghost ag-btn--sm ag-sidebar__toggle" type="button"
+                    data-ag-sidebar-toggle aria-label="사이드바 접기" data-tip="접기 / 펼치기">
+                <i class="ph ph-caret-left"></i>
+            </button>
+        </div>
+
+        <div class="ag-sidebar__nav">
+            <nav class="ag-sidebar__group" aria-label="운영" data-ag-group="operations">
+                <button class="ag-sidebar__group-toggle" type="button">운영<i class="ph ph-caret-down"></i></button>
+                <a href="/dashboard" class="ag-sidebar__item" data-nav="/dashboard" data-tip="대시보드">
+                    <i class="ph-duotone ph-squares-four"></i><span>대시보드</span>
+                </a>
+                <a href="/notices" class="ag-sidebar__item" data-nav="/notices" data-tip="공지 관리">
+                    <i class="ph-duotone ph-megaphone-simple"></i><span>공지 관리</span>
+                </a>
+                <a href="/channels" class="ag-sidebar__item" data-nav="/channels" data-tip="채널 관리">
+                    <i class="ph-duotone ph-hash"></i><span>채널 관리</span>
+                </a>
+                <a href="/templates" class="ag-sidebar__item" data-nav="/templates" data-tip="템플릿 관리">
+                    <i class="ph-duotone ph-stack"></i><span>템플릿 관리</span>
+                </a>
+                <a href="/bots" class="ag-sidebar__item" data-nav="/bots" data-tip="봇 관리">
+                    <i class="ph-duotone ph-robot"></i><span>봇 관리</span>
+                </a>
+            </nav>
+
+            {{if eq .UserRole "ADMIN"}}
+            <nav class="ag-sidebar__group" aria-label="시스템" data-ag-group="system">
+                <button class="ag-sidebar__group-toggle" type="button">시스템<i class="ph ph-caret-down"></i></button>
+                <a href="/admin/users" class="ag-sidebar__item" data-nav="/admin/users" data-tip="사용자 관리">
+                    <i class="ph-duotone ph-users-three"></i><span>사용자 관리</span>
+                </a>
+                <a href="/admin/settings" class="ag-sidebar__item" data-nav="/admin/settings" data-tip="설정">
+                    <i class="ph-duotone ph-gear-six"></i><span>설정</span>
+                </a>
+                <a href="/admin/audit" class="ag-sidebar__item" data-nav="/admin/audit" data-tip="감사 로그">
+                    <i class="ph-duotone ph-clock-counter-clockwise"></i><span>감사 로그</span>
+                </a>
+            </nav>
+            {{end}}
+        </div>
+    </aside>
+    <div class="ag-sidebar-backdrop"></div>
+
+    {{/* ─── 상단 바 — 검색 · 테마 · 사용자 메뉴(로그아웃) ─── */}}
+    <header class="ag-topbar">
+        <button class="ag-btn ag-btn--icon ag-btn--outline ag-sidebar__hamburger" type="button" data-ag-sidebar-open aria-label="메뉴 열기">
+            <i class="ph ph-list"></i>
+        </button>
+
+        <form class="ag-input-group ag-hide-sm" action="/notices" method="GET" role="search">
+            <i class="ph ph-magnifying-glass"></i>
+            <input class="ag-input ag-input--pill" type="search" name="q" placeholder="공지 제목 검색 (Enter)" aria-label="공지 검색">
+        </form>
+
+        <div class="ag-topbar__actions">
+            <button class="ag-btn ag-btn--icon ag-btn--ghost" type="button" data-ag-theme-toggle aria-label="다크 / 라이트 테마 전환">
+                <i class="ph ph-sun ag-only-dark"></i>
+                <i class="ph ph-moon ag-only-light"></i>
+            </button>
+
+            <div class="ag-dropdown">
+                <button class="ag-user" type="button" data-ag-dropdown aria-haspopup="menu" aria-expanded="false">
+                    <span class="ag-avatar ag-avatar--sm">{{slice .UserEmail 0 1}}</span>
+                    <span class="ag-user__text">
+                        <span class="ag-user__name">{{.user_name}}</span>
+                        <span class="ag-user__meta">{{.UserEmail}}</span>
+                    </span>
+                    <i class="ph ph-caret-down"></i>
+                </button>
+                <div class="ag-menu ag-menu--wide" role="menu">
+                    <div class="ag-menu__user">
+                        <span class="ag-avatar">{{slice .UserEmail 0 1}}</span>
+                        <div class="ag-min-0">
+                            <div class="ag-person__name">
+                                {{.user_name}}
+                                {{if eq .UserRole "ADMIN"}}<span class="ag-badge ag-badge--sm ag-badge--solid ag-badge--accent">ADMIN</span>{{else}}<span class="ag-badge ag-badge--sm">USERS</span>{{end}}
+                            </div>
+                            <div class="ag-person__meta">{{.UserEmail}}</div>
+                        </div>
+                    </div>
+                    <div class="ag-menu__sep"></div>
+                    {{/* 로그아웃은 POST(상태 변경) — CSRF 토큰은 아래 공통 submit 처리기가 붙입니다 */}}
+                    <form action="/auth/logout" method="POST" id="logoutForm">
+                        <button type="submit" class="ag-menu__item is-danger" role="menuitem"><i class="ph ph-sign-out"></i>로그아웃</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="ag-main">
+        {{embed}}
+    </main>
+</div>
+
+{{/* ─── 세션 만료 경고 — 유휴 만료 5분 전 표시, [세션 연장] = POST /auth/extend ─── */}}
+<dialog class="ag-modal" id="sessionWarn" aria-labelledby="sessionWarnTitle">
+    <div class="ag-modal__panel">
+        <div class="ag-modal__head">
+            <div class="ag-row">
+                <span class="ag-avatar ag-avatar--warn"><i class="ph ph-clock"></i></span>
+                <h3 id="sessionWarnTitle">세션이 곧 만료됩니다</h3>
+            </div>
+        </div>
+        <p class="ag-text-2"><strong id="sessionWarnRemain">5</strong>분 후 자동 로그아웃됩니다. 계속 작업하려면 [세션 연장]을 누르세요.</p>
+        <div class="ag-modal__foot">
+            <button type="button" class="ag-btn ag-btn--ghost" id="sessionWarnLogout">로그아웃</button>
+            <button type="button" class="ag-btn ag-btn--primary" id="sessionWarnExtend">세션 연장</button>
+        </div>
+    </div>
+</dialog>
+{{else}}
+    {{/* 비인증 화면(로그인 · 가입 · OTP) — 각 화면이 .ag-auth 를 그립니다 */}}
+    {{embed}}
+{{end}}
+
+{{/* ─── 토스트 — 서버 플래시(FlashSuccess/FlashError)와 HX-Trigger: bugle-toast ─── */}}
+<div class="ag-toast-stack" id="toastStack" aria-live="polite" aria-atomic="true">
+    {{if .FlashSuccess}}
+    <div class="ag-toast ag-toast--good" role="status" data-auto-dismiss>
+        <span class="ag-dot ag-dot--good"></span>
+        <div class="ag-toast__msg">{{.FlashSuccess}}</div>
+        <button class="ag-btn ag-btn--icon ag-btn--ghost ag-btn--sm" type="button" data-ag-toast-close aria-label="닫기"><i class="ph ph-x"></i></button>
+    </div>
+    {{end}}
+    {{if .FlashError}}
+    <div class="ag-toast ag-toast--crit" role="alert" data-auto-dismiss>
+        <span class="ag-dot ag-dot--crit"></span>
+        <div class="ag-toast__msg">{{.FlashError}}</div>
+        <button class="ag-btn ag-btn--icon ag-btn--ghost ag-btn--sm" type="button" data-ag-toast-close aria-label="닫기"><i class="ph ph-x"></i></button>
+    </div>
+    {{end}}
+</div>
+
+<script src="/public/vendor/argus.js?v=2.0.5"></script>
+<script src="/public/js/htmx.min.js"></script>
+
+<script nonce="{{.cspNonce}}">
+    // ---- 테마: argus.js 가 data-ag-theme-toggle 로 바꾼 뒤 서버(로그인 사용자) · 쿠키에 저장 ----
+    (function () {
+        function readCsrf() {
+            const m = document.cookie.match(/(?:^|;\s*)bugle_csrf=([^;]+)/);
+            return m ? decodeURIComponent(m[1]) : '';
+        }
+        document.addEventListener('click', function (e) {
+            if (!e.target.closest('[data-ag-theme-toggle]')) return;
+            // argus.js 의 처리기가 먼저 등록되어 이미 data-theme 을 바꿨습니다.
+            const next = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+            document.cookie = 'bugle_theme=' + next + ';path=/;max-age=' + (60 * 60 * 24 * 365) + ';samesite=lax';
+            {{if .UserEmail}}
+            fetch('/api/me/theme', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: 'theme=' + next + '&_csrf=' + encodeURIComponent(readCsrf()),
+                credentials: 'same-origin'
+            }).catch(function () {});
+            {{end}}
+        });
+    })();
+
+    // ---- 사이드바 현재 메뉴 ----
+    (function () {
+        const path = window.location.pathname;
+        document.querySelectorAll('.ag-sidebar__item[data-nav]').forEach(function (a) {
+            const target = a.getAttribute('data-nav');
+            if (path === target || path.startsWith(target + '/')) {
+                a.classList.add('is-active');
+                a.setAttribute('aria-current', 'page');
+            }
+        });
+    })();
+
+    // ---- 토스트: 서버 플래시는 4초 뒤 자동으로 닫고, HX-Trigger(bugle-toast)는 AG.toast 로 띄운다 ----
+    // 닫기 버튼(data-ag-toast-close)은 argus.js 가 처리한다. AG.toast 는 메시지를 textContent 로만 넣는다(2.0.5).
+    (function () {
+        document.querySelectorAll('.ag-toast[data-auto-dismiss]').forEach(function (t) {
+            setTimeout(function () { t.remove(); }, 4000);
+        });
+        document.body.addEventListener('bugle-toast', function (evt) {
+            const data = evt.detail || {};
+            if (window.AG && AG.toast) AG.toast(data.message || '', data.level === 'error' ? 'crit' : 'good', 4000);
+        });
+    })();
+
+    // ---- 확인 대화상자 (form[data-confirm]) ----
+    // CSP 로 인라인 onsubmit 을 쓰지 않으므로 data-confirm 문구를 여기서 확인합니다.
+    // CSRF 주입보다 먼저 등록해 취소하면 이후 처리(htmx 포함)가 돌지 않게 합니다.
+    document.addEventListener('submit', function (e) {
+        const form = e.target;
+        if (!form || form.tagName !== 'FORM' || !form.dataset.confirm) return;
+        if (!window.confirm(form.dataset.confirm.replace(/\\n/g, '\n'))) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+        }
+    }, true);
+
+    // ---- CSRF 토큰 자동 주입 (form submit / htmx 요청) ----
+    (function () {
+        function readCsrf() {
+            const m = document.cookie.match(/(?:^|;\s*)bugle_csrf=([^;]+)/);
+            return m ? decodeURIComponent(m[1]) : '';
+        }
+        document.addEventListener('submit', function (e) {
+            const form = e.target;
+            if (!form || form.tagName !== 'FORM') return;
+            if (form.method && form.method.toLowerCase() === 'get') return;
+            if (form.querySelector('input[name="_csrf"]')) return;
+            const tok = readCsrf();
+            if (!tok) return;
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = '_csrf';
+            input.value = tok;
+            form.appendChild(input);
+        }, true);
+
+        document.body.addEventListener('htmx:configRequest', function (evt) {
+            const verb = (evt.detail.verb || '').toUpperCase();
+            if (verb === 'GET' || verb === 'HEAD') return;
+            const tok = readCsrf();
+            if (tok) evt.detail.parameters._csrf = tok;
+        });
+    })();
+
+    {{if .UserEmail}}
+    // ---- 세션 idle 감지 + 연장 대화상자 ----
+    // 서버 sliding renewal: 마지막 요청으로부터 설정 「세션 유휴 만료」(기본 60분) 동안 활동이 없으면 만료. 만료 5분 전에 경고를 띄웁니다.
+    (function () {
+        const IDLE_MIN       = Number('{{if .sessionIdleMinutes}}{{.sessionIdleMinutes}}{{else}}60{{end}}') || 60;
+        const IDLE_LOGOUT_MS = IDLE_MIN * 60 * 1000;
+        const IDLE_WARN_MS   = Math.max(IDLE_MIN - 5, 1) * 60 * 1000;
+        const TICK_MS        = 30 * 1000;
+
+        const dlg = document.getElementById('sessionWarn');
+        const remainEl = document.getElementById('sessionWarnRemain');
+        const btnExtend = document.getElementById('sessionWarnExtend');
+        const btnLogout = document.getElementById('sessionWarnLogout');
+        if (!dlg) return;
+
+        let lastActivity = Date.now();
+        function show() { if (!dlg.open) dlg.showModal(); }
+        function hide() { if (dlg.open) dlg.close(); }
+        function bump() { lastActivity = Date.now(); }
+
+        ['click', 'keydown', 'pointerdown'].forEach(function (ev) {
+            document.addEventListener(ev, function (e) { if (!dlg.open || !dlg.contains(e.target)) bump(); }, { passive: true });
+        });
+        document.body.addEventListener('htmx:afterRequest', bump);
+
+        setInterval(function () {
+            const idle = Date.now() - lastActivity;
+            if (idle >= IDLE_LOGOUT_MS) { window.location.href = '/auth/login'; return; }
+            if (idle >= IDLE_WARN_MS) {
+                if (remainEl) remainEl.textContent = Math.max(1, Math.ceil((IDLE_LOGOUT_MS - idle) / 60000));
+                show();
+            }
+        }, TICK_MS);
+
+        btnExtend.addEventListener('click', function () {
+            const tok = (document.cookie.match(/(?:^|;\s*)bugle_csrf=([^;]+)/) || [])[1] || '';
+            fetch('/auth/extend', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: '_csrf=' + encodeURIComponent(decodeURIComponent(tok)),
+                credentials: 'same-origin'
+            }).then(function (r) {
+                if (!r.ok) throw new Error('extend failed');
+                bump(); hide();
+                document.body.dispatchEvent(new CustomEvent('bugle-toast', { detail: { level: 'success', message: '세션이 ' + IDLE_MIN + '분 연장되었습니다.' } }));
+            }).catch(function () {
+                hide();
+                document.body.dispatchEvent(new CustomEvent('bugle-toast', { detail: { level: 'error', message: '세션 연장 실패. 다시 로그인해 주세요.' } }));
+                setTimeout(function () { window.location.href = '/auth/login'; }, 1200);
+            });
+        });
+        btnLogout.addEventListener('click', function () {
+            const f = document.getElementById('logoutForm');
+            if (f) f.requestSubmit(); else window.location.href = '/auth/login';
+        });
+    })();
+    {{end}}
+</script>
+</body>
+</html>

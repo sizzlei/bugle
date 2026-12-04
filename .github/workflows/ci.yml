@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # go.mod 의 go 1.26.0 은 최소 버전입니다. CI 는 이미지(golang:1.26-alpine)와 같게
+      # 1.26 최신 패치로 빌드 · 검사해야 govulncheck 가 고쳐진 표준 라이브러리 취약점을 다시 잡지 않습니다.
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+          check-latest: true
+      - name: vet
+        run: GOWORK=off go vet ./...
+      - name: test
+        run: GOWORK=off go test ./...
+
+  security:
+    # 알려진 취약점(govulncheck)이 있으면 실패합니다. gosec 결과는 로그로 확인합니다.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # go.mod 의 go 1.26.0 은 최소 버전입니다. CI 는 이미지(golang:1.26-alpine)와 같게
+      # 1.26 최신 패치로 빌드 · 검사해야 govulncheck 가 고쳐진 표준 라이브러리 취약점을 다시 잡지 않습니다.
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+          check-latest: true
+      - name: govulncheck
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+          GOWORK=off govulncheck ./...
+      - name: gosec
+        run: |
+          go install github.com/securego/gosec/v2/cmd/gosec@latest
+          # G104(에러 무시) 등 기존 코드 스타일 항목은 제외하고 High 이상만 실패로 봅니다.
+          GOWORK=off gosec -severity high -confidence medium -exclude-dir=dev ./...
+
+  image:
+    # main 푸시·태그 푸시·수동 실행 때만 이미지를 만듭니다(PR 은 테스트만).
+    if: github.event_name != 'pull_request'
+    needs: [test, security]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=ref,event=tag
+            type=sha,prefix=
+            type=raw,value=latest,enable={{is_default_branch}}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}

@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bugle | 초기 설정</title>
+    <link rel="icon" type="image/svg+xml" href="/public/favicon.svg">
+    <link rel="stylesheet" href="/public/fonts/fonts.css">
+    <link rel="stylesheet" href="/public/vendor/argus.min.css?v=2.0.5">
+    <link rel="stylesheet" href="/public/vendor/argus.auth-landing.min.css?v=2.0.5">
+    <link rel="stylesheet" href="/public/vendor/themes/violet.min.css?v=2.0.5">
+    <link rel="stylesheet" href="/public/vendor/phosphor/regular/style.css">
+    <link rel="stylesheet" href="/public/vendor/phosphor/duotone/style.css">
+    <link rel="stylesheet" href="/public/vendor/phosphor/fill/style.css">
+    <!-- Setup 화면은 템플릿 엔진 없이 그대로 응답하므로 인라인 스크립트를 쓰지 않습니다(CSP script-src 'self'). -->
+    <script src="/public/js/theme_init.js"></script>
+</head>
+<body>
+<div class="ag-auth ag-auth--landing">
+    <aside class="ag-auth__brand">
+        <div>
+            <span class="ag-auth__logo-box"><i class="ph ph-megaphone-simple"></i></span>
+            <div class="ag-auth__name">Bugle <span class="ag-auth__version">SETUP</span></div>
+            <h1 class="ag-auth__headline">초기 설정을<br>시작합니다</h1>
+            <p class="ag-auth__sub">메타DB 접속 정보는 패스프레이즈로 암호화한 설정 파일에 저장되고, 설치가 끝나면 이 화면은 다시 열리지 않습니다.</p>
+            <div class="ag-auth__features">
+                <div class="ag-auth__feature"><i class="ph ph-database"></i>DB · 스키마 · 서비스 계정(DML 전용) 자동 생성</div>
+                <div class="ag-auth__feature"><i class="ph ph-key"></i>설치 계정은 저장하지 않음</div>
+                <div class="ag-auth__feature"><i class="ph ph-shield-check"></i>관리자 OTP 등록 후 재시작 없이 시작</div>
+            </div>
+        </div>
+        <div class="ag-auth__copyright">Setup is one-time.</div>
+    </aside>
+
+    <main class="ag-auth__panel">
+        <div class="ag-auth__card">
+            <div class="ag-auth__mobile-head">
+                <span class="ag-brand-mark"><i class="ph ph-megaphone-simple"></i></span>
+                <h2>Bugle 초기 설정</h2>
+            </div>
+
+            <div>
+                <h2 class="ag-auth__title">초기 설정</h2>
+                <p class="ag-auth__desc">마지막 단계에서 관리자 OTP 를 등록하면 서버가 재시작 없이 정상 모드로 넘어가고 로그인 화면이 열립니다.</p>
+            </div>
+
+            <div class="ag-auth__glass">
+                <ol class="ag-stepper ag-stepper--sm" id="steps">
+                    <li class="ag-stepper__step is-active" data-step="1"><span class="ag-stepper__dot"><span>1</span></span><span class="ag-stepper__label">메타DB</span></li>
+                    <li class="ag-stepper__step" data-step="2"><span class="ag-stepper__dot"><span>2</span></span><span class="ag-stepper__label">관리자 · 보안</span></li>
+                    <li class="ag-stepper__step" data-step="3"><span class="ag-stepper__dot"><span>3</span></span><span class="ag-stepper__label">확인</span></li>
+                    <li class="ag-stepper__step" data-step="4"><span class="ag-stepper__dot"><span>4</span></span><span class="ag-stepper__label">관리자 OTP</span></li>
+                </ol>
+
+                <!-- Step 1: 메타DB 접속 -->
+                <form id="step1" class="ag-stack" novalidate>
+                    <div class="ag-form-grid ag-form-grid--2">
+                        <div class="ag-field">
+                            <label class="ag-label" for="endpoint">Host <span class="ag-req">*</span></label>
+                            <input class="ag-input" id="endpoint" name="endpoint" placeholder="127.0.0.1" required autofocus>
+                        </div>
+                        <div class="ag-field">
+                            <label class="ag-label" for="port">Port <span class="ag-req">*</span></label>
+                            <input class="ag-input" id="port" name="port" type="number" min="1" max="65535" value="3306" required>
+                        </div>
+                        <div class="ag-field">
+                            <label class="ag-label" for="database">Database <span class="ag-req">*</span></label>
+                            <input class="ag-input" id="database" name="database" placeholder="bugle" required>
+                        </div>
+                        <div class="ag-field">
+                            <label class="ag-label" for="db_tls">TLS</label>
+                            <select class="ag-select" id="db_tls" name="db_tls">
+                                <option value="">사용 안 함</option>
+                                <option value="preferred">preferred</option>
+                                <option value="skip-verify">skip-verify</option>
+                                <option value="true">true (인증서 검증)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <span class="ag-hint">TLS: preferred = 서버가 지원하면 사용, skip-verify = 사용 · 인증서 검증 생략, true = 사용 · 시스템 CA 로 검증(RDS 등). 나중에 [설정] 화면에서 바꿀 수 있습니다.</span>
+
+                    <p class="ag-eyebrow">서비스 계정 · 운영 중 사용 (설정 파일에 암호화 저장)</p>
+                    <div class="ag-form-grid ag-form-grid--2">
+                        <div class="ag-field">
+                            <label class="ag-label" for="user">User <span class="ag-req">*</span></label>
+                            <input class="ag-input" id="user" name="user" placeholder="bugle" required autocomplete="off">
+                        </div>
+                        <div class="ag-field">
+                            <label class="ag-label" for="password">Password <span class="ag-req">*</span></label>
+                            <input class="ag-input" id="password" name="password" type="password" required autocomplete="new-password">
+                        </div>
+                    </div>
+                    <span class="ag-hint">필요 권한: 메타DB 에 SELECT · INSERT · UPDATE · DELETE (DDL 불필요)</span>
+
+                    <p class="ag-eyebrow">설치 계정 · 설치에만 사용 (저장 안 함)</p>
+                    <div class="ag-form-grid ag-form-grid--2">
+                        <div class="ag-field">
+                            <label class="ag-label" for="install_user">User</label>
+                            <input class="ag-input" id="install_user" name="install_user" placeholder="root" autocomplete="off">
+                        </div>
+                        <div class="ag-field">
+                            <label class="ag-label" for="install_password">Password</label>
+                            <input class="ag-input" id="install_password" name="install_password" type="password" autocomplete="new-password">
+                        </div>
+                    </div>
+                    <span class="ag-hint">DB · 스키마가 없으면 이 계정으로 만듭니다(DDL 권한 필요). 스키마와 서비스 계정이 이미 있으면 비워도 됩니다.</span>
+
+                    <label class="ag-check"><input type="checkbox" id="create_service_account" name="create_service_account">서비스 계정이 없으면 설치 계정으로 만들고 DML 권한 부여</label>
+                    <div class="ag-field" id="hostField" hidden>
+                        <label class="ag-label" for="service_account_host">서비스 계정 접속 호스트</label>
+                        <input class="ag-input ag-input--mono" id="service_account_host" name="service_account_host" placeholder="%">
+                        <span class="ag-hint">'user'@'호스트' 의 호스트 부분. 기본 % (모든 호스트)</span>
+                    </div>
+
+                    <div class="ag-alert" id="dbState" role="status" hidden><i class="ph-fill ph-info"></i><p></p></div>
+
+                    <button type="submit" class="ag-btn ag-btn--primary ag-btn--lg ag-btn--block ag-btn--square" id="testBtn">연결 테스트 후 다음</button>
+                </form>
+
+                <!-- Step 2: 관리자 · 보안 · 운영 설정 -->
+                <form id="step2" class="ag-stack" novalidate hidden>
+                    <p class="ag-eyebrow">초기 관리자 (ADMIN)</p>
+                    <div class="ag-field">
+                        <label class="ag-label" for="bootstrap_admin_email">이메일 <span class="ag-req">*</span></label>
+                        <input class="ag-input" id="bootstrap_admin_email" name="bootstrap_admin_email" type="email" placeholder="admin@example.com" required>
+                        <span class="ag-hint">마지막 단계에서 이 이메일의 OTP 를 등록합니다. 가입 승인 · 권한 변경은 관리자만 할 수 있습니다.</span>
+                    </div>
+                    <div class="ag-form-grid ag-form-grid--2">
+                        <div class="ag-field">
+                            <label class="ag-label" for="bootstrap_admin_name">이름</label>
+                            <input class="ag-input" id="bootstrap_admin_name" name="bootstrap_admin_name" placeholder="비우면 이메일 앞부분">
+                        </div>
+                        <div class="ag-field">
+                            <label class="ag-label" for="bootstrap_admin_organization">조직</label>
+                            <input class="ag-input" id="bootstrap_admin_organization" name="bootstrap_admin_organization" placeholder="선택">
+                        </div>
+                    </div>
+
+                    <div class="ag-alert ag-alert--warn" role="note">
+                        <i class="ph-fill ph-warning"></i>
+                        <p><strong>패스프레이즈</strong>는 설정 파일(<code>./data/config.enc.json</code>)과 데이터 암호화 마스터 키(Slack 봇 토큰 · OTP 비밀키 보호)를 함께 보호합니다. <strong>잃으면 복구할 수 없습니다.</strong> 다음 재시작부터 <code>BUGLE_CONFIG_PASSPHRASE</code> 환경변수로 넣습니다(Docker secret · 0600 권한 env 파일 — 실행 구문 · compose 파일에 값을 적지 않음).</p>
+                    </div>
+                    <div class="ag-field">
+                        <label class="ag-label" for="config_passphrase">패스프레이즈 (8자 이상)</label>
+                        <input class="ag-input" id="config_passphrase" name="config_passphrase" type="password" minlength="8" autocomplete="new-password">
+                        <span class="ag-hint">환경변수를 이미 넣고 띄웠다면 비워도 됩니다.</span>
+                    </div>
+                    <div class="ag-field" id="confirmField">
+                        <label class="ag-label" for="config_passphrase_confirm">패스프레이즈 확인</label>
+                        <input class="ag-input" id="config_passphrase_confirm" type="password" autocomplete="new-password" aria-describedby="confirmError">
+                        <p class="ag-field__error" id="confirmError" role="alert" hidden><i class="ph ph-warning-circle"></i>두 값이 일치하지 않습니다.</p>
+                    </div>
+
+                    <p class="ag-eyebrow">운영 설정 초기값 (이후 [설정] 화면에서 변경)</p>
+                    <div class="ag-field">
+                        <label class="ag-label" for="timezone">서비스 시간대</label>
+                        <input class="ag-input ag-input--mono" id="timezone" name="timezone" value="Asia/Seoul" placeholder="Asia/Seoul">
+                        <span class="ag-hint">IANA 이름(예: Asia/Seoul, UTC). 공지 발송 시각 · 오늘 판단 기준입니다.</span>
+                    </div>
+                    <div class="ag-field">
+                        <label class="ag-switch"><input type="checkbox" id="cookie_secure" name="cookie_secure">HTTPS 로 서비스 (쿠키 Secure · HSTS)</label>
+                        <span class="ag-hint">로컬 http:// 개발 환경에서는 끄세요. 켜면 http 로는 로그인이 유지되지 않습니다.</span>
+                    </div>
+                    <div class="ag-field">
+                        <label class="ag-switch"><input type="checkbox" id="slack_verify" name="slack_verify" checked>Slack 본인 확인</label>
+                        <span class="ag-hint">켜면 가입 시 Slack 워크스페이스 이메일로 자동 승인하고, 등록 코드 대신 Slack DM 인증 코드로 본인 확인할 수 있습니다. Slack 을 연동하지 않으면 끄세요(가입은 관리자 승인).</span>
+                    </div>
+
+                    <div class="ag-cluster">
+                        <button type="button" class="ag-btn ag-btn--outline ag-btn--lg" data-goto="1">이전</button>
+                        <button type="submit" class="ag-btn ag-btn--primary ag-btn--lg ag-flex-1">다음</button>
+                    </div>
+                </form>
+
+                <!-- Step 3: 확인 -->
+                <form id="step3" class="ag-stack" novalidate hidden>
+                    <dl class="ag-kv" id="summary"></dl>
+                    <div class="ag-alert ag-alert--info" role="note">
+                        <i class="ph-fill ph-info"></i>
+                        <p>[설치]를 누르면 DB 를 준비하고 초기 관리자를 등록한 뒤 관리자 OTP 등록 단계로 넘어갑니다. 설정 파일에는 서비스 계정만 암호화해 저장하며, 설치 계정은 어디에도 남기지 않습니다.</p>
+                    </div>
+                    <div class="ag-cluster">
+                        <button type="button" class="ag-btn ag-btn--outline ag-btn--lg" data-goto="2" id="backBtn">이전</button>
+                        <button type="submit" class="ag-btn ag-btn--primary ag-btn--lg ag-flex-1" id="finalizeBtn">설치</button>
+                    </div>
+                </form>
+
+                <!-- Step 4: 관리자 OTP -->
+                <form id="step4" class="ag-stack" novalidate hidden>
+                    <div class="ag-auth__qr">
+                        <span class="ag-auth__qr-icon"><i class="ph-duotone ph-qr-code"></i></span>
+                        <h3>관리자 OTP 등록</h3>
+                        <p><strong id="otpEmail"></strong> 의 인증 앱(Google Authenticator 등)으로 QR 을 스캔하세요.</p>
+                        <div class="ag-qr"><img id="otpQr" alt="OTP 등록 QR 코드" width="200" height="200"></div>
+                    </div>
+                    <span class="ag-hint ag-text-center">QR 을 읽을 수 없으면 키를 직접 입력하세요: <code id="otpSecret"></code></span>
+                    <div class="ag-field">
+                        <label class="ag-label ag-text-center" for="otp_code">인증 코드 6자리</label>
+                        <input class="ag-otp-input" id="otp_code" name="otp_code" required maxlength="6" pattern="\d{6}" inputmode="numeric" autocomplete="one-time-code" placeholder="000000">
+                    </div>
+                    <button type="submit" class="ag-btn ag-btn--primary ag-btn--lg ag-btn--block ag-btn--square" id="otpBtn">등록하고 설치 완료</button>
+                </form>
+
+                <!-- 완료 후: 설치 서버가 내려가고 정상 서버가 이어서 뜰 때까지 /health 를 묻고, 뜨면 로그인 화면으로 (Glaive 와 같은 흐름) -->
+                <div id="step5" class="ag-stack ag-text-center" role="status" aria-live="polite" hidden>
+                    <div class="ag-flex ag-justify-center">
+                        <span class="ag-spinner ag-spinner--lg" id="startSpinner"></span>
+                        <i class="ph-fill ph-check-circle ag-text-good ag-text-2xl" id="startReady" hidden></i>
+                        <i class="ph-fill ph-warning-circle ag-text-warn ag-text-2xl" id="startTimeout" hidden></i>
+                    </div>
+                    <h3 class="ag-auth__title" id="startTitle">설정을 적용하고 있습니다</h3>
+                    <p class="ag-auth__desc" id="startDetail">설정을 저장했고 서비스를 시작하는 중입니다. 잠시만 기다려 주세요 — 준비되면 로그인 화면으로 이동합니다.</p>
+                    <a href="/auth/login" class="ag-btn ag-btn--primary ag-btn--lg ag-btn--block" id="startLoginBtn" hidden>로그인 화면으로 이동 <i class="ph ph-arrow-right"></i></a>
+                </div>
+
+                <div class="ag-alert ag-alert--crit" id="errorBox" role="alert" hidden><i class="ph-fill ph-warning-circle"></i><p></p></div>
+                <div class="ag-alert ag-alert--good" id="successBox" role="status" hidden><i class="ph-fill ph-check-circle"></i><p></p></div>
+            </div>
+        </div>
+    </main>
+</div>
+<script src="/public/js/setup.js?v=4"></script>
+</body>
+</html>

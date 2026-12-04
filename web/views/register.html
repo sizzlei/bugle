@@ -1,0 +1,58 @@
+{{/* 인증 화면 — .ag-auth.ag-auth--landing (violet 그라데이션 브랜드 패널, argus.auth-landing.min.css) */}}
+<div class="ag-auth ag-auth--landing">
+    <aside class="ag-auth__brand">
+        <div>
+            <span class="ag-auth__logo-box"><i class="ph ph-megaphone-simple"></i></span>
+            <div class="ag-auth__name">Bugle <span class="ag-auth__version">v2.0</span></div>
+            <h1 class="ag-auth__headline">팀에 합류하세요</h1>
+            <p class="ag-auth__sub">가입하면 공지 자동화를 바로 시작할 수 있습니다(설정에 따라 관리자 승인 후).</p>
+            <div class="ag-auth__features">
+                <div class="ag-auth__feature"><i class="ph ph-users-three"></i>채널 그룹 · Block Kit 템플릿으로 정시 발송</div>
+                <div class="ag-auth__feature"><i class="ph ph-shield-check"></i>이메일 + OTP 2단계 인증</div>
+                <div class="ag-auth__feature"><i class="ph ph-clock-counter-clockwise"></i>로그인 · 계정 · 설정 변경은 감사 로그에 기록</div>
+            </div>
+        </div>
+        <div class="ag-auth__copyright">&copy; Bugle</div>
+    </aside>
+
+    <main class="ag-auth__panel">
+        <div class="ag-auth__card">
+            <div class="ag-auth__mobile-head">
+                <span class="ag-brand-mark"><i class="ph ph-megaphone-simple"></i></span>
+                <h2>Bugle</h2>
+                <p>Slack 공지 스케줄러</p>
+            </div>
+
+            <div>
+                <h2 class="ag-auth__title">사용 신청</h2>
+                <p class="ag-auth__desc">관리자가 확인할 수 있게 정확한 정보를 입력하세요. Slack 프로필과 같은 이메일을 쓰세요.</p>
+            </div>
+
+            <div class="ag-auth__glass">
+                {{if .FlashError}}
+                <div class="ag-alert ag-alert--crit" role="alert">
+                    <i class="ph-fill ph-warning-circle"></i>
+                    <p>{{.FlashError}}</p>
+                </div>
+                {{end}}
+                <form action="/auth/register" method="POST" class="ag-stack">
+                    <div class="ag-field">
+                        <label class="ag-label" for="user_name">이름 <span class="ag-req">*</span></label>
+                        <input class="ag-input" type="text" id="user_name" name="user_name" required {{if .Form}}value="{{.Form.UserName}}"{{end}}>
+                    </div>
+                    <div class="ag-field">
+                        <label class="ag-label" for="email">이메일 <span class="ag-req">*</span></label>
+                        <input class="ag-input" type="email" id="email" name="email" required autocomplete="email" {{if .Form}}value="{{.Form.Email}}"{{end}}>
+                    </div>
+                    <div class="ag-field">
+                        <label class="ag-label" for="organization">조직</label>
+                        <input class="ag-input" type="text" id="organization" name="organization" {{if .Form}}value="{{.Form.Organization}}"{{end}}>
+                        <span class="ag-hint">선택</span>
+                    </div>
+                    <button type="submit" class="ag-btn ag-btn--primary ag-btn--lg ag-btn--block ag-btn--square">사용 신청</button>
+                </form>
+                <div class="ag-auth__foot">이미 계정이 있으신가요? <a href="/auth/login">로그인</a></div>
+            </div>
+        </div>
+    </main>
+</div>

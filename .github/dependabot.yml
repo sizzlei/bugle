@@ -1,0 +1,19 @@
+# 의존성 갱신 PR — Go 모듈 · GitHub Actions · Docker 베이스 이미지.
+# 올린 뒤에는 로컬 개발 환경에서 설치 · 로그인 · 공지 발송을 확인합니다(README 「보안」).
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      go-minor:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: monthly
