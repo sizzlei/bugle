@@ -1,5 +1,5 @@
 // Package httperror 는 사용자에게 돌려줄 오류 문구에서 내부 정보를 걸러냅니다.
-// Harpoon internal/httperror/safe.go 와 같은 기준입니다.
+// Javelin internal/httperror/safe.go 와 같은 기준입니다.
 package httperror
 
 import (

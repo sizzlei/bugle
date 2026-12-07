@@ -9,7 +9,7 @@
 // 데이터 암호화 마스터 키는 이 파일이 아니라 메타DB system_settings.encryption_key 에
 // 같은 패스프레이즈로 감싸(lpp:v1) 저장합니다 — internal/secret 참조.
 //
-// 설계는 Harpoon(sizzlei/harpoon) 의 동일 패키지를 따르며, 공통 설치 표준을 지킵니다.
+// 설계는 Javelin(sizzlei/javelin) 의 동일 패키지를 따르며, 공통 설치 표준을 지킵니다.
 // Bugle 은 AWS 의존이 없어 KMS 모드를 두지 않습니다.
 package config
 

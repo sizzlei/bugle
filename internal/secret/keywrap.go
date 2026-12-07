@@ -13,7 +13,7 @@ import (
 	"golang.org/x/crypto/scrypt"
 )
 
-// 패스프레이즈 보호 마스터 키 저장 형식(공통 설치 표준, Harpoon 과 동일).
+// 패스프레이즈 보호 마스터 키 저장 형식(공통 설치 표준, Javelin 과 동일).
 //
 //	lpp:v1:<salt base64>:<nonce+ciphertext base64>
 //

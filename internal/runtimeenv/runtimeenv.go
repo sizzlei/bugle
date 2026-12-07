@@ -36,7 +36,7 @@ type Values struct {
 	Timezone         string
 	SlackVerify      bool
 	LoginMaxFailures int
-	// EnrollCodeTTL 은 관리자 발급 OTP 등록 코드의 유효 시간입니다(연속 실패 한도는 LoginMaxFailures 와 같음 — Harpoon 과 동일).
+	// EnrollCodeTTL 은 관리자 발급 OTP 등록 코드의 유효 시간입니다(연속 실패 한도는 LoginMaxFailures 와 같음 — Javelin 과 동일).
 	EnrollCodeTTL time.Duration
 	// SessionIdle 은 세션 유휴 만료입니다(0 이하면 기존 값 유지).
 	SessionIdle time.Duration
